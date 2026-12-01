@@ -1,0 +1,6 @@
+﻿최소 지지도(공고),빈발 기술,규칙 수,단일 결과 규칙,Interest 상위10 중 기준(20) 유지,Confidence∩Interest 상위10,Interest 상위10의 지지도 범위,Java 입력 추천 상위5,React 입력 추천 상위5
+10,211,10244,9152,1/10,1/10,10~33,"Spring Boot, Spring, MySQL, AWS, Git","TypeScript, Next.js, JavaScript, CSS, Git"
+15,147,6346,5629,4/10,1/10,15~33,"Spring Boot, Spring, MySQL, AWS, Git","TypeScript, Next.js, JavaScript, CSS, Git"
+20,126,4423,3887,10/10,2/10,20~38,"Spring Boot, Spring, MySQL, AWS, Git","TypeScript, Next.js, JavaScript, CSS, Git"
+30,100,2514,2188,3/10,2/10,33~112,"Spring Boot, Spring, MySQL, AWS, Git","TypeScript, Next.js, JavaScript, CSS, Git"
+50,72,1055,901,0/10,4/10,51~153,"Spring Boot, Spring, MySQL, AWS, Git","TypeScript, Next.js, JavaScript, CSS, Git"

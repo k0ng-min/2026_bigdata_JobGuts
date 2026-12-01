@@ -3,7 +3,7 @@ JOBGUTS 전체 파이프라인 한 번에 실행 (run_all.py)
 =================================================
 깨끗한 checkout에서 아래 한 줄로 보고서의 모든 결과 파일을 다시 만든다.
 
-    python run_all.py            # 데이터 확인 → 1단계 → 2단계 → 검증·테스트
+    python run_all.py            # 데이터 확인 → 1단계 → 2단계 → 실험 → 검증·테스트
     python run_all.py --no-tests # 결과 파일만 다시 만들기
 
 각 단계는 별도 프로세스로 실행하고, 하나라도 실패하면 그 자리에서 멈춘다.
@@ -23,6 +23,7 @@ PIPELINE = [
     ("1단계 전처리", "src/preprocess.py"),
     ("2단계 기술명 정규화", "src/normalize.py"),
     ("2단계 Apriori 연관규칙", "src/apriori_analysis.py"),
+    ("분석 보강 실험 exp1~6", "src/experiments.py"),
 ]
 CHECKS = [
     ("1단계 스모크 테스트", "src/test_preprocess_smoke.py"),
