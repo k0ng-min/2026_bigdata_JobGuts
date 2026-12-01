@@ -31,6 +31,8 @@ CHECKS = [
     ("2단계 산출물 검증", "src/verify_stage2.py"),
     ("3단계 도구 테스트", "src/test_agent_tools.py"),
     ("3단계 웹 앱 테스트", "src/test_app.py"),
+    ("3단계 에이전트 루프 테스트(가짜 응답)", "src/test_agent_loop.py"),
+    ("3단계 에이전트 화면 테스트(가짜 응답)", "src/test_app_agent.py"),
 ]
 
 
