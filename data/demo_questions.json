@@ -1,0 +1,16 @@
+[
+  {"id": "q1", "input": "Java, Spring", "job_group": "Backend", "career_group": "신입/경력무관",
+   "purpose": "기본 흐름: 도구 4개 순서대로 호출"},
+  {"id": "q2", "input": "React, TypeScript", "job_group": "Frontend", "career_group": null,
+   "purpose": "직무 조건만 있는 경우"},
+  {"id": "q3", "input": "Python, PyTorch", "job_group": "Data/AI", "career_group": null,
+   "purpose": "Data/AI 직무"},
+  {"id": "q4", "input": "자바, 스프링부트", "job_group": null, "career_group": null,
+   "purpose": "한글 표기를 기술 사전으로 표준명 변환"},
+  {"id": "q5", "input": "TS, React", "job_group": "Frontend", "career_group": null,
+   "purpose": "모호한 약어(TS) → 확인 질문"},
+  {"id": "q6", "input": "TypeScript, React", "job_group": "Frontend", "career_group": null,
+   "use_memory_from": "q5", "purpose": "이전 대화 기억 반영(확인 질문에 답한 상황)"},
+  {"id": "q7", "input": "Vue.js", "job_group": "Data/AI", "career_group": "경력(3년+)",
+   "purpose": "근거 부족 과반 → 조건을 넓혀 재조회"}
+]

@@ -44,8 +44,10 @@ assert len(at.slider) == 0, f"슬라이더가 남아 있으면 안 됨: {len(at.
 assert len(at.selectbox) == 5, \
     f"셀렉트박스 5개여야 함(직무/경력/정렬/매칭개수/근거개수): {len(at.selectbox)}"
 print("[PASS] 정렬 기준 selectbox 추가 (Interest/Lift/Confidence/Support)")
-assert len(at.button) == 3, \
-    f"버튼 3개여야 함(분석/매칭새로고침/근거새로고침): {len(at.button)}"
+# '이어서 묻기' 영역(키 followup_*, memory_reset)은 Solar 키가 있을 때만 나타나므로 개수에서 제외
+main_buttons = [b for b in at.button if not str(b.key or "").startswith(("followup", "memory"))]
+assert len(main_buttons) == 3, \
+    f"버튼 3개여야 함(분석/매칭새로고침/근거새로고침): {len(main_buttons)}"
 print("[PASS] 새로고침 버튼 2개 존재 (다른 공고 / 다른 근거)")
 assert len(at.expander) >= 2, f"공고 카드 expander 부족: {len(at.expander)}"
 print(f"[PASS] 매칭 공고 카드 렌더: expander 총 {len(at.expander)}개")
