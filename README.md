@@ -154,7 +154,7 @@ python run_all.py --no-tests   # rebuild the result files only
 | Stage 1 preprocessing | `python src/preprocess.py` | `data/processed/cleaned_jobs.parquet`, `review_needed.csv` |
 | Stage 2 normalization | `python src/normalize.py` | `data/tech_dictionary.json`, `data/processed/pending_techs.csv` |
 | Stage 2 association rules | `python src/apriori_analysis.py` | `data/results/rules.json`, `comparison1~3_*.csv` |
-| Supporting experiments | `python src/experiments.py` | `data/results/exp1~exp6_*.csv`, `experiments.md` |
+| Supporting experiments | `python src/experiments.py` | `data/results/exp1~exp8_*.csv`, `experiments.md` |
 | Validation | `python src/test_preprocess_smoke.py`, `python src/verify_outputs.py`, `python src/verify_stage2.py` | console checks |
 | Stage 3 tool and app tests | `python src/test_agent_tools.py`, `python src/test_app.py` | console checks (no API key needed) |
 | Stage 3 agent tests (fake model) | `python src/test_agent_loop.py`, `python src/test_app_agent.py` | console checks (no API key needed) |
@@ -175,6 +175,7 @@ streamlit run app.py
 | Tool calls: dictionary lookup → association rules → posting evidence → verify/filter | `src/agent.py` | `python src/test_agent_loop.py` |
 | Number check: statistics in the answer must match tool outputs; otherwise the answer is held and a tool-value summary is shown | `check_grounding()` | same |
 | Retry: when most recommendations lack evidence, the agent widens the job/career condition once and re-verifies | `suggested_retry` in the verify tool | same |
+| Bundle mark: a recommended technology that forms a used-together bundle with an owned one (e.g. HTML–CSS) is marked 🔗 and the agent says it is not a new finding | `bundle_with` in `search_association_rules`, `src/bundles.py` | `python src/test_agent_tools.py` |
 | Session memory: the last 3 turns (recognized skills, recommendations, clarifying questions) are passed to the next turn; follow-up box in the app | `memory=` in `SolarAgent.run`, app "이어서 묻기" | `python src/test_app_agent.py` |
 
 `src/fake_llm.py` is a rule-based stand-in used only by these tests (and by the app when `JOBGUTS_FAKE_LLM=1`, which shows a warning). It is not Solar and its answers must not be reported as Solar output.
@@ -211,6 +212,8 @@ The analysis questions, their decision criteria, current answers, rejected alter
 | `exp4_apriori_cost.csv` | Runtime and memory of Apriori, the reason PCY / SON / Toivonen are not needed |
 | `exp5_field_recall.csv` | Recall and precision of `final_techs` vs `hard_skills` against technologies found in the posting text |
 | `exp6_match_score.csv` | Jaccard vs share of required technologies covered, for ranking matched postings |
+| `exp7_preferred.csv` | Whether dropping "preferred" technologies (named in the postings' preferred-qualification text) changes rules and recommendations |
+| `exp8_bundles.csv` | How many top-interest rules are "used-together bundles" (interest ≥ threshold in both directions, thresholds 0.3 / 0.4 / 0.5) |
 
 ## Repository layout
 
@@ -231,7 +234,8 @@ The analysis questions, their decision criteria, current answers, rejected alter
 │   ├── preprocess.py              # Stage 1
 │   ├── normalize.py               # Stage 2 normalization
 │   ├── apriori_analysis.py        # Stage 2 Apriori and comparisons
-│   ├── experiments.py             # supporting experiments exp1~exp6
+│   ├── experiments.py             # supporting experiments exp1~exp8
+│   ├── bundles.py                 # "used-together bundle" detection (both-direction interest)
 │   ├── agent.py                   # Stage 3 tools + Solar agent (number check, memory, retry)
 │   ├── run_agent.py               # Solar connection test and demo questions -> agent_runs.jsonl
 │   ├── fake_llm.py                # test-only fake model (no API calls)
