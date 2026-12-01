@@ -1,0 +1,21 @@
+﻿규칙,지지도(공고),지지도(비율),Confidence,결과기술 기본비율,Interest,구분
+React Query+TypeScript → React,47,0.0188,1.0,0.2741,0.7259,Confidence 상위
+Azure+GCP → AWS,46,0.0184,1.0,0.2697,0.7303,Confidence 상위
+Redux+TypeScript → React,45,0.018,1.0,0.2741,0.7259,Confidence 상위
+Git+TensorFlow → PyTorch,38,0.0152,1.0,0.0904,0.9096,Confidence 상위
+Confluence → Jira,33,0.0132,1.0,0.0384,0.9616,Confidence 상위
+Flask → Python,32,0.0128,1.0,0.3357,0.6643,Confidence 상위
+FastAPI+Linux → Python,32,0.0128,1.0,0.3357,0.6643,Confidence 상위
+Git+Redux → React,31,0.0124,1.0,0.2741,0.7259,Confidence 상위
+CSS+Redux → React,27,0.0108,1.0,0.2741,0.7259,Confidence 상위
+Next.js+Redux → React,27,0.0108,1.0,0.2741,0.7259,Confidence 상위
+Confluence → Jira,33,0.0132,1.0,0.0384,0.9616,Interest 상위
+LlamaIndex → LangChain,22,0.0088,0.9565,0.0316,0.9249,Interest 상위
+HTML+Redux → CSS,23,0.0092,1.0,0.0888,0.9112,Interest 상위
+HTML+Zustand → CSS,22,0.0088,1.0,0.0888,0.9112,Interest 상위
+Git+TensorFlow → PyTorch,38,0.0152,1.0,0.0904,0.9096,Interest 상위
+JavaScript+TensorFlow → PyTorch,21,0.0084,1.0,0.0904,0.9096,Interest 상위
+Kubernetes+TensorFlow → PyTorch,20,0.008,1.0,0.0904,0.9096,Interest 상위
+Kubernetes+Prometheus → Grafana,26,0.0104,0.9286,0.022,0.9066,Interest 상위
+AWS+Prometheus → Grafana,21,0.0084,0.913,0.022,0.891,Interest 상위
+Docker+TensorFlow → PyTorch,38,0.0152,0.9744,0.0904,0.8839,Interest 상위

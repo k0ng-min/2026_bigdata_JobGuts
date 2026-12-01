@@ -3,9 +3,21 @@
 src/.env
 .env.*
 !.env.example
+github_token.txt
 
-# 대용량 데이터 전체 (원본/정제/결과는 코드로 재생성)
-data/
+# Git 설치/실행 테스트 중 생성된 임시 파일·로그
+dl_git.py
+dl_mingit.py
+*_out.txt
+*_err.txt
+proc*.txt
+st*.txt
+
+# 대용량 데이터 (원본/정제/전체 규칙 JSON은 코드로 재생성, 요약 CSV만 포함)
+data/raw/
+data/processed/
+data/results/*
+!data/results/*.csv
 
 # 파이썬 / 가상환경
 __pycache__/

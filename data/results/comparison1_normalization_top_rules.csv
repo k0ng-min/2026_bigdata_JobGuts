@@ -1,0 +1,11 @@
+﻿전_순위,전_규칙,전_지지도(공고),후_규칙(정규화명),후_순위,순위변화
+1,TypeScript → React,309,TypeScript → React,1,+0
+2,React → TypeScript,309,React → TypeScript,2,+0
+3,AWS → Python,304,AWS → Python,3,+0
+4,Python → AWS,304,Python → AWS,4,+0
+5,Docker → Python,274,Docker → Python,5,+0
+6,Python → Docker,274,Python → Docker,6,+0
+7,Docker → AWS,258,Docker → AWS,11,+4
+8,AWS → Docker,258,AWS → Docker,12,+4
+9,Git → React,224,Git → React,15,+6
+10,React → Git,224,React → Git,16,+6

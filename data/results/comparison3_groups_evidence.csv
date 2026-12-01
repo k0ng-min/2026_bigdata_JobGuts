@@ -1,0 +1,22 @@
+﻿집단,대표 규칙,회사,공고 제목,공고 ID,본문 발췌
+직무/Backend,Prometheus+Redis → Grafana,버즈빌(buzzvil),DevOps 엔지니어 (3년 이상),wanted:286225,"B, Amazon Athena, Kubernetes, Redis, Airflow • 테스트/빌드/배포 : Github Action, ArgoCD • 업무 도구 : Jira, Confluence, Slack, Github • 모니터링 : Datadog, Grafana, Prometheus, Loki, Sentryh ※ Go, Python 경험이 없거나 익숙"
+직무/Backend,Prometheus+Redis → Grafana,핀다(FINDA),시니어 백엔드 개발자,wanted:332284,"lasticsearch, Kafka, Fluentd, Redis, GitHub, MySQL, MongoDB, CDC(Debezium) • CI/CD : Nexus, Amazon ECR, Terraform, ArgoCD, Docker • Observability : Prometheus, Grafana, Sentry, LGTM • 운영 환경 : Amazon E"
+직무/Backend,Prometheus+Redis → Grafana,넥슨코리아(NEXON),[플랫폼본부] 백엔드 엔지니어,wanted:339567,"린 아키텍처, DDD 기반 설계 경험이 있으신 분 • Redis, Kafka 등 캐시/메시징 시스템 활용 경험이 있으신 분 • 모니터링/로그/트레이싱(Grafana, Prometheus, Loki) 구축 경험이 있으신 분 • 자기 주도적 업무 수행 및 협업"
+직무/Frontend,React Query+Webpack → Vite,㈜미리디,[미리캔버스] 프론트엔드 개발자 (프로덕트),jobkorea:48980055,"학력 대졸이상 스킬 React, TypeScript, Webpack, Next.js, styled-components, react-query, vite, Jotai, Github Actions, turborepo 접수기간"
+직무/Frontend,React Query+Webpack → Vite,㈜미리디,[미리캔버스] 프론트엔드 개발자 (웹&에디터),jobkorea:48980110,"학력 대졸이상 스킬 React, TypeScript, Webpack, Next.js, styled-components, react-query, vite, Jotai, Github Actions, turborepo 접수기간"
+직무/Frontend,React Query+Webpack → Vite,토스플레이스,Frontend Developer,wanted:207573,": React, TypeScript, Next.js, Vite • 상태 관리: React-Query • 스타일링: Emotion • 패키지 매니저: Yarn Berry, PNPM • 빌드: Webpack, ESBuild, SWC, Babel • 테스트: Jest, Vites"
+직무/Fullstack,CSS+JavaScript → HTML,㈜모넷코리아,IoT SaaS Platform Engineer (Full Stack)·개발자 채용,jobkorea:49113168,"학력 학력무관 스킬 .Net, ASP.NET, C#, CSS, HTML, Javascript, SQL, Linux 접수기간 · 방법 남은기간 24일 10:25:32"
+직무/Fullstack,CSS+JavaScript → HTML,㈜한맥소프트웨어,Java개발 Front End(React 필수),jobkorea:49151862,"(3년이상) 학력 학력무관 스킬 Bootstrap, CSS, HTML, Javascript, React, Spring Boot, Thymeleaf 핵심역량 성실성"
+직무/Fullstack,CSS+JavaScript → HTML,㈜모어다임,(주)모어다임에서 프론트앤드/백앤드 개발자를 모십니다.,jobkorea:49230322,"지원자격 경력 경력 (2년이상) 학력 초대졸이상 스킬 CSS3, Git, HTML, Javascript, React, TypeScript 우대조건 기본우대 유관업무 경력자 접"
+직무/Data/AI,ELT → ETL,한샘,데이터 엔지니어,wanted:333974,머신러닝 환경(MLOps) 구축을 위한 실시간·배치 ETL 설계 및 개발 • Python 및 SQL을 활용한 3년 이상의 데이터 엔지니어 실무 경험이 있는 분 • 클라우드 환경에서 데이터 파이프라인 설계 및 운영 경험이 있는 분 (GCP/AWS) • 대용량 데이터 환경에서의 ETL/ELT 파이프라인 설계 및 개발 경험이 있는 분 • Airflow 및 기타
+직무/Data/AI,ELT → ETL,메이아이,Data Engineer(데이터 엔지니어),wanted:341381,"지원합니다. • 커스텀이벤트 기반 데이터 파이프라인(ETL/ELT)을 설계·구축하고, 재처리·메타·버전 관리를 통해 데이터 신뢰성을 확보"
+직무/Data/AI,ELT → ETL,큐픽스,데이터 엔지니어 (Infrastructure Part),wanted:342375,] • 데이터 파이프라인: Snowflake 기반의 ETL/ELT 파이프라인 구축 및 최적화 • 클러스터 관리: Elasticsearch
+경력/신입/경력무관,Confluence → Jira,NC,[NC][리니지W] 빌드 관리 PM(빌드매니저) 모집,jobkorea:49199120,"격 경력 경력무관 학력 학력무관 스킬 Jenkins, Jira, Confluence 우대조건 기본우대 장애인, 취업보호대상자, 유관업무 경험자(인턴·알바)"
+경력/신입/경력무관,Confluence → Jira,도미노피자(청오디피케이),도미노피자 각 부문(자회사 포함) 공개 채용,jobkorea:49317268,"관 ( 직무에 따라 상이 ) 스킬 AWS, JAVA, Jira, MSSQL, MySQL, Oracle, Python, React, RestAPI, Linux, Confluence, Excel, PowerPoint, 워드, Spring Framewor"
+경력/신입/경력무관,Confluence → Jira,로그베이스,[인턴] Front/Backend 개발자,wanted:333055,"ypescript : 업무 도구 : Slack, Jira, Confluence, Github, Figma : 테스트/빌드/배포 : Github"
+경력/경력(최소1~3년),Django+TypeScript → FastAPI,㈜마리나체인,[마리나체인] 풀스택 엔지니어 채용,jobkorea:49348520,"지원자격 경력 경력 (3년이상) 학력 학력무관 스킬 Django, Python, React, RestAPI, TypeScript, FastAPI 접수기간 · 방법 남은기간 29일 12:39:11 시작일 2026.06"
+경력/경력(최소1~3년),Django+TypeScript → FastAPI,와이피랩스(커넥팅),Sr. Backend Engineer,wanted:169285,"NoSQL 사용 경험 • 3년 이상의 Python(Django), Typescript 기반 서버 개발 경험 • 3년 이상의 Full-Stack Observa"
+경력/경력(최소1~3년),Django+TypeScript → FastAPI,매드업,[개발 본부] 주니어 백엔드 개발자 (전문연구요원 가능),wanted:222550,
+경력/경력(3년+),LangGraph → LangChain,㈜디지토피아,[기흥] AI 챗봇 에이전트 JAVA 개발자 모집,jobkorea:49313107,"원자격 경력 경력 (10년이상) 학력 초대졸이상 스킬 Langchain, N8N, langgraph, Flowise 접수기간 · 방법 남은기간 11일 06:47:12 시작"
+경력/경력(3년+),LangGraph → LangChain,에이아이웍스,AI Agent Engineer,wanted:331437,"t, LLM 기반 서비스, RAG 구조 개발 경험 • LangChain, LangGraph 등 AI 프레임워크 활용 경험 • 프롬프트, 툴, 메모리, 플래너 구조"
+경력/경력(3년+),LangGraph → LangChain,비즈니스캔버스,[Re:catch] AI 백엔드 엔지니어,wanted:352404,"기반 제품/기능을 설계부터 운영까지 경험해본 분 • LangChain, LangGraph 등을 활용한 LLM Orchestration 구현 경험이 있는 분 •"
