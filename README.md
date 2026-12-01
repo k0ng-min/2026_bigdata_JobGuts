@@ -140,7 +140,7 @@ Verified environment for the reported results: Python 3.13, pandas 3.0, pyarrow 
 ### 2. Reproduce every result file (one command)
 
 ```bash
-python run_all.py              # data check -> stage 1 -> stage 2 -> validation and tests
+python run_all.py              # data check -> stage 1 -> stage 2 -> experiments -> validation and tests
 python run_all.py --no-tests   # rebuild the result files only
 ```
 
@@ -154,6 +154,7 @@ python run_all.py --no-tests   # rebuild the result files only
 | Stage 1 preprocessing | `python src/preprocess.py` | `data/processed/cleaned_jobs.parquet`, `review_needed.csv` |
 | Stage 2 normalization | `python src/normalize.py` | `data/tech_dictionary.json`, `data/processed/pending_techs.csv` |
 | Stage 2 association rules | `python src/apriori_analysis.py` | `data/results/rules.json`, `comparison1~3_*.csv` |
+| Supporting experiments | `python src/experiments.py` | `data/results/exp1~exp6_*.csv`, `experiments.md` |
 | Validation | `python src/test_preprocess_smoke.py`, `python src/verify_outputs.py`, `python src/verify_stage2.py` | console checks |
 | Stage 3 tool and app tests | `python src/test_agent_tools.py`, `python src/test_app.py` | console checks (no API key needed) |
 
@@ -177,6 +178,19 @@ The download URL follows the dataset's main branch. Every reported number was pr
 | SHA-256 | `dc7cc15b1ee80dbf5f959095ee78aad0e8dd39d5156cf694e60591aa1bd9a58f` |
 | License | CC BY 4.0 |
 
+### Analysis questions and supporting experiments
+
+The analysis questions, their decision criteria, current answers, rejected alternatives and limitations are in [`docs/analysis_questions.md`](docs/analysis_questions.md). `src/experiments.py` (all random steps seeded) produces:
+
+| File | What it answers |
+| --- | --- |
+| `exp1_holdout.csv` | Which metric ranks recommendations best: hide one technology per held-out posting and check hit@k for confidence, interest, lift and popularity |
+| `exp2_null_model.csv` | How many rules appear by chance: the same mining on baskets whose co-occurrence is randomized (basket sizes and item counts kept) |
+| `exp3_support_sensitivity.csv` | Whether results depend on the minimum support (10 / 15 / 20 / 30 / 50 postings) |
+| `exp4_apriori_cost.csv` | Runtime and memory of Apriori, the reason PCY / SON / Toivonen are not needed |
+| `exp5_field_recall.csv` | Recall and precision of `final_techs` vs `hard_skills` against technologies found in the posting text |
+| `exp6_match_score.csv` | Jaccard vs share of required technologies covered, for ranking matched postings |
+
 ## Repository layout
 
 ```text
@@ -186,6 +200,8 @@ The download URL follows the dataset's main branch. Every reported number was pr
 ├── data/
 │   ├── tech_dictionary.json       # Stage 2 technology dictionary (regenerated)
 │   └── results/                   # summary CSVs (committed); rules.json (regenerated)
+├── docs/
+│   └── analysis_questions.md      # questions, criteria, answers, limitations
 ├── reports/
 │   └── week-10-interim-report.pdf
 ├── src/
@@ -193,6 +209,7 @@ The download URL follows the dataset's main branch. Every reported number was pr
 │   ├── preprocess.py              # Stage 1
 │   ├── normalize.py               # Stage 2 normalization
 │   ├── apriori_analysis.py        # Stage 2 Apriori and comparisons
+│   ├── experiments.py             # supporting experiments exp1~exp6
 │   ├── agent.py                   # Stage 3 tools + Solar agent
 │   ├── test_*.py, verify_*.py     # tests and output checks
 ├── .env.example
