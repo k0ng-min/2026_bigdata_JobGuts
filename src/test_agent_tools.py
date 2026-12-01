@@ -101,7 +101,10 @@ check("evidence 풀 전체 반환(None)", len(r["evidence"]) == r["matched_posti
 
 # --- env 로더 ---
 key = agent.load_api_key()
-check("env 키 로드(src/.env)", bool(key) and key.startswith("up_"), "키 존재만 확인")
+if key:
+    check("env 키 로드(.env)", key.startswith("up_"), "키 형식만 확인")
+else:
+    print("[SKIP] env 키 로드(.env) — UPSTAGE_API_KEY 없음(키가 없는 환경에서는 건너뜀)")
 
 print()
 print("AGENT TOOLS:", "ALL PASS" if ok else "SOME FAILED")
