@@ -1,8 +1,9 @@
 """
 JOBGUTS 분석 보강 실험 (src/experiments.py)
 ===========================================
-입력 : data/processed/cleaned_jobs.parquet, data/tech_dictionary.json (1·2단계 산출물)
-출력 : data/results/exp1~exp6_*.csv (요약 CSV는 커밋), data/results/experiments.md
+입력 : data/processed/cleaned_jobs.parquet, data/tech_dictionary.json (1·2단계 산출물),
+       data/raw/master_merged_v5.json 의 preferences(우대사항 문장, exp7만 사용)
+출력 : data/results/exp1~exp8_*.csv (요약 CSV는 커밋), data/results/experiments.md
 
 실행 : python src/experiments.py          (전체 약 1~2분, 모든 무작위 과정은 시드 고정)
 
@@ -13,6 +14,8 @@ JOBGUTS 분석 보강 실험 (src/experiments.py)
   exp4  Apriori 계산 비용                : PCY·SON·Toivonen이 필요 없는 근거 (버린 대안)
   exp5  기술 필드 재현율·정밀도          : hard_skills 선택이 누락까지 고려해도 맞는가 (10주차 약속)
   exp6  공고 적합도 지표 비교            : 자카드 vs 공고 요구 기술 중 보유 비율 (버린 대안)
+  exp7  우대 기술 제외 영향              : 필수·우대 구분을 버려도 결과가 같은가 (무엇을 버렸는가)
+  exp8  원래 함께 쓰는 묶음              : Interest 상위 규칙 중 묶음 관계 비율 (발견인가 숫자인가)
 
 공통 장바구니 정의는 apriori_analysis.py 와 같다
   (직무 4그룹 × 기술 목록 1개 이상 = 2,499건, 정규화 후 기술 집합).
@@ -36,6 +39,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 import apriori_analysis as aa  # noqa: E402  장바구니·Apriori·규칙 생성 재사용
+from bundles import mutual_pairs, rule_in_bundle  # noqa: E402
 from normalize import _text_pattern  # noqa: E402  본문 등장 확인 규칙 재사용
 
 RESULTS_DIR = aa.RESULTS_DIR
@@ -328,11 +332,98 @@ def exp6_match_score(baskets: list[frozenset]) -> list[list]:
     return rows
 
 
+# ================================================================ exp7 우대 기술 제외 영향
+REC_PROBES = ["Java", "Spring Boot", "Kotlin", "React", "TypeScript", "Vue.js", "Node.js",
+              "Python", "PyTorch", "AWS", "Docker", "SQL"]
+
+
+def _flatten(x) -> list[str]:
+    out = []
+    if x is None:
+        return out
+    if isinstance(x, str):
+        return [x]
+    for e in list(x):
+        out += _flatten(e)
+    return out
+
+
+def exp7_preferred(universe: pd.DataFrame, mapping: dict) -> list[list]:
+    """원본의 preferences(우대사항 문장)에 이름이 나오는 기술을 '우대', 나머지를 '필수/일반'으로 보고,
+    우대 기술을 장바구니에서 뺐을 때 규칙·추천이 얼마나 바뀌는지 본다.
+    한계: 우대 판정은 우대 문장에 기술 이름이 있는지로 근사한 것이다."""
+    from download_raw import DEST
+    raw = pd.read_json(DEST)
+    prefs = {(s, str(j)): " ".join(_flatten(p)) for s, j, p in
+             zip(raw["source"], raw["job_id"], raw["preferences"])}
+    all_b, req_b, n_pref, n_all, posts_pref = [], [], 0, 0, 0
+    for _, r in universe.iterrows():
+        text = prefs.get((r["source"], str(r["job_id"])), "")
+        req, pref = set(), set()
+        for t in (r["techs"] if r["techs"] is not None else []):
+            c = mapping.get(str(t).strip())
+            if not c:
+                continue
+            (pref if text and _text_pattern(str(t)).search(text) else req).add(c)
+        req -= pref
+        n_pref += len(pref)
+        n_all += len(req) + len(pref)
+        posts_pref += bool(pref)
+        all_b.append(frozenset(req | pref))
+        req_b.append(frozenset(req))
+    by_int = lambda r: (-r["interest"], -r["confidence"])  # noqa: E731
+    ra = single_rules(aa.analyze(all_b, BASE_MIN_SUPPORT)["rules"])
+    rr = single_rules(aa.analyze(req_b, BASE_MIN_SUPPORT)["rules"])
+    top = lambda rules, n: {aa.rule_key(r) for r in sorted(rules, key=by_int)[:n]}  # noqa: E731
+    rows = [
+        ["우대로 분류된 기술 언급", f"{n_pref}/{n_all}", f"{n_pref / n_all:.1%}"],
+        ["우대 기술이 1개 이상인 공고", f"{posts_pref}/{len(universe)}", f"{posts_pref / len(universe):.1%}"],
+        ["단일 결과 규칙 수(전체 / 우대 제외)", f"{len(ra)} / {len(rr)}", ""],
+        ["Interest 상위 10 유지", f"{len(top(ra, 10) & top(rr, 10))}/10", ""],
+        ["Interest 상위 20 유지", f"{len(top(ra, 20) & top(rr, 20))}/20", ""],
+    ]
+    same = 0
+    for t in REC_PROBES:
+        a = recommend({t}, ra, "interest", True)[:5]
+        b = recommend({t}, rr, "interest", True)[:5]
+        same += set(a) == set(b)
+        rows.append([f"{t} 입력 추천 상위5 (전체 → 우대 제외)", ", ".join(a) + " → " + ", ".join(b),
+                     f"겹침 {len(set(a) & set(b))}/5"])
+    rows.append(["추천 상위5 구성이 같은 입력", f"{same}/{len(REC_PROBES)}", ""])
+    write_csv("exp7_preferred.csv", ["항목", "값", "비고"], rows)
+    print(f"[exp7] 우대 기술 제외: 우대 언급 {n_pref / n_all:.1%}, Interest 상위20 유지 "
+          f"{len(top(ra, 20) & top(rr, 20))}/20, 추천 상위5 동일 {same}/{len(REC_PROBES)}")
+    return rows
+
+
+# ================================================================ exp8 원래 함께 쓰는 묶음
+def exp8_bundles(baskets: list[frozenset], real_rules: list[dict]) -> list[list]:
+    by_int = lambda r: (-r["interest"], -r["confidence"])  # noqa: E731
+    single = single_rules(real_rules)
+    ranked = sorted(single, key=by_int)
+    rows = []
+    for th in (0.3, 0.4, 0.5):
+        pairs = mutual_pairs(real_rules, th)
+        share = {n: sum(rule_in_bundle(r, pairs) for r in ranked[:n]) for n in (10, 30, 50)}
+        rec_flag, rec_total = 0, 0
+        for t in REC_PROBES:
+            recs = recommend({t}, single, "interest", True)[:5]
+            rec_total += len(recs)
+            rec_flag += sum(frozenset((t, c)) in pairs for c in recs)
+        rows.append([th, len(pairs), ", ".join("–".join(sorted(p)) for p in sorted(pairs, key=sorted)),
+                     f"{share[10]}/10", f"{share[30]}/30", f"{share[50]}/50", f"{rec_flag}/{rec_total}"])
+    write_csv("exp8_bundles.csv",
+              ["양방향 Interest 기준", "묶음 수", "묶음 목록", "Interest 상위10 중 묶음",
+               "상위30 중 묶음", "상위50 중 묶음", "추천 상위5 중 묶음(입력 12개)"], rows)
+    print("[exp8] 묶음: " + ", ".join(f"기준 {r[0]} → {r[1]}쌍, 상위30 중 {r[4]}" for r in rows))
+    return rows
+
+
 # ================================================================ main
 def main() -> int:
     t0 = time.perf_counter()
     print("=" * 74)
-    print("JOBGUTS 분석 보강 실험 (exp1~exp6, 시드 고정)")
+    print("JOBGUTS 분석 보강 실험 (exp1~exp8, 시드 고정)")
     print("=" * 74)
     df, mapping = aa.load_data()
     import json
@@ -349,6 +440,8 @@ def main() -> int:
     r4 = exp4_apriori_cost(baskets)
     r5 = exp5_field_recall(df, dictionary)
     r6 = exp6_match_score(baskets)
+    r7 = exp7_preferred(universe, mapping)
+    r8 = exp8_bundles(baskets, real["rules"])
 
     md = ["# 분석 보강 실험 결과 (python src/experiments.py)", "",
           f"- 장바구니 {len(baskets):,}건, 기준 최소 지지도 {BASE_MIN_SUPPORT}공고, 시드 {SEEDS}", ""]
@@ -357,12 +450,14 @@ def main() -> int:
         ("exp3 최소 지지도 민감도", "exp3_support_sensitivity.csv", r3),
         ("exp4 Apriori 계산 비용", "exp4_apriori_cost.csv", r4),
         ("exp5 기술 필드 재현율·정밀도", "exp5_field_recall.csv", r5),
-        ("exp6 공고 적합도 지표 비교", "exp6_match_score.csv", r6)]:
+        ("exp6 공고 적합도 지표 비교", "exp6_match_score.csv", r6),
+        ("exp7 우대 기술 제외 영향", "exp7_preferred.csv", r7),
+        ("exp8 원래 함께 쓰는 묶음", "exp8_bundles.csv", r8)]:
         with open(RESULTS_DIR / name, encoding="utf-8-sig") as f:
             table = list(csv.reader(f))
         md += [f"## {title}", "", aa.md_table(table[0], table[1:]), ""]
     (RESULTS_DIR / "experiments.md").write_text("\n".join(md), encoding="utf-8")
-    print(f"완료 ({time.perf_counter() - t0:.1f}초). 결과: data/results/exp1~exp6_*.csv, experiments.md")
+    print(f"완료 ({time.perf_counter() - t0:.1f}초). 결과: data/results/exp1~exp8_*.csv, experiments.md")
     return 0
 
 
