@@ -45,6 +45,15 @@ if top.get("lift") is not None and top["consequent_base_rate"] > 0:
 check("rules 보유기술 미포함", "Java" not in [x["tech"] for x in r["recommendations"]])
 r = agent.search_association_rules(["PyTorch"], career_group="신입/경력무관")
 check("rules 경력 스코프", r["scope"] == "경력/신입/경력무관", r["scope"])
+r = agent.search_association_rules(["Java"])
+recs = r["recommendations"]
+check("rules Interest>0만 추천", all(x["interest"] > 0 for x in recs),
+      str([(x["tech"], x["interest"]) for x in recs if x["interest"] <= 0]))
+check("rules 흔한 기술 착시 제외(Java→Python)", "Python" not in [x["tech"] for x in recs])
+check("rules 추천 기술 중복 없음", len({x["tech"] for x in recs}) == len(recs))
+full = [x for x in recs if set(x["antecedent"]) <= {"Java"}]
+check("rules 완전 일치 규칙은 Interest 내림차순",
+      [x["interest"] for x in full] == sorted((x["interest"] for x in full), reverse=True))
 
 # --- 도구 3: get_posting_evidence ---
 r = agent.get_posting_evidence(["Java", "Spring Boot"], job_group="Backend", max_results=2)
@@ -92,7 +101,10 @@ check("evidence 풀 전체 반환(None)", len(r["evidence"]) == r["matched_posti
 
 # --- env 로더 ---
 key = agent.load_api_key()
-check("env 키 로드(src/.env)", bool(key) and key.startswith("up_"), "키 존재만 확인")
+if key:
+    check("env 키 로드(.env)", key.startswith("up_"), "키 형식만 확인")
+else:
+    print("[SKIP] env 키 로드(.env) — UPSTAGE_API_KEY 없음(키가 없는 환경에서는 건너뜀)")
 
 print()
 print("AGENT TOOLS:", "ALL PASS" if ok else "SOME FAILED")

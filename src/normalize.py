@@ -205,7 +205,7 @@ def build_mapping(df: pd.DataFrame):
     postings_by_tech: dict[str, list[int]] = defaultdict(list)
     for idx, techs in enumerate(df["techs"]):
         items = techs if techs is not None else []
-        for t in {str(x).strip() for x in items if str(x).strip()}:
+        for t in sorted({str(x).strip() for x in items if str(x).strip()}):  # 정렬: 실행마다 같은 순서
             freq[t] += 1
             postings_by_tech[t].append(idx)
 
@@ -299,7 +299,8 @@ def save_dictionary(resolved, pending, verified_canonicals):
         "data_verified_canonicals": verified_canonicals,
     }
     DICT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    with open(DICT_PATH, "w", encoding="utf-8") as f:
+    # 줄바꿈을 CRLF로 고정: 운영체제와 상관없이 같은 파일이 나오게(기존 커밋본과 같은 형식)
+    with open(DICT_PATH, "w", encoding="utf-8", newline="\r\n") as f:
         json.dump(dictionary, f, ensure_ascii=False, indent=2)
     return dictionary
 

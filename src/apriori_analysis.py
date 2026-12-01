@@ -203,17 +203,32 @@ def comparison1(universe: pd.DataFrame, mapping: dict, before: dict, after: dict
                 tuple(sorted(mapping.get(x, x) for x in r["consequent"])))
 
     after_rank = {rule_key(r): i for i, r in enumerate(after["rules"], 1)}
-    rank_rows, overlap = [], 0
+    rank_rows = []
     for i, r in enumerate(before["rules"][:10], 1):
         key = canon_key(r)
         j = after_rank.get(key)
-        if j:
-            overlap += 1
         rank_rows.append([
             i, rule_str(r), r["support_count"],
             rule_str({"antecedent": key[0], "consequent": key[1]}),
             j if j else "소멸(지지도 미달)", f"{j - i:+d}" if j else "-",
+            "유지" if j and j <= 10 else "이탈",
         ])
+
+    def top_overlap(n: int, by_interest: bool = False) -> int:
+        """정규화 전 상위 n개(정규화명으로 변환) 중 정규화 후 상위 n개에도 있는 규칙 수.
+
+        정렬 기준은 generate_rules 와 같은 (지지도, 신뢰도) 순, by_interest=True 이면
+        comparison2 와 같은 (Interest, 신뢰도) 순이다.
+        """
+        def order(rules):
+            if by_interest:
+                return sorted(rules, key=lambda r: (-r["interest"], -r["confidence"]))
+            return rules  # generate_rules 가 이미 (지지도, 신뢰도) 순으로 정렬해 둠
+        top_before = {canon_key(r) for r in order(before["rules"])[:n]}
+        top_after = {rule_key(r) for r in order(after["rules"])[:n]}
+        return len(top_before & top_after)
+
+    overlap = top_overlap(10)
 
     metrics = [
         ["분석 공고 집합(장바구니 수)", f"{before['n_baskets']:,}", f"{after['n_baskets']:,}", "동일 집합"],
@@ -224,7 +239,10 @@ def comparison1(universe: pd.DataFrame, mapping: dict, before: dict, after: dict
         ["빈발 3-조합 수", len(before["frequent_itemsets"].get("3", [])),
          len(after["frequent_itemsets"].get("3", [])), ""],
         ["연관규칙 수(conf≥%.1f)" % MIN_CONFIDENCE, len(before["rules"]), len(after["rules"]), ""],
-        ["상위 10규칙의 전후 겹침", overlap, overlap, "같은 규칙이 유지되는 정도"],
+        ["상위 10규칙 유지(지지도순)", "-", f"{overlap}/10", "정규화 전 상위 10개 중 정규화 후에도 상위 10개인 규칙"],
+        ["상위 20규칙 유지(지지도순)", "-", f"{top_overlap(20)}/20", ""],
+        ["상위 10규칙 유지(Interest순)", "-", f"{top_overlap(10, True)}/10", ""],
+        ["상위 20규칙 유지(Interest순)", "-", f"{top_overlap(20, True)}/20", ""],
     ]
 
     write_csv(RESULTS_DIR / "comparison1_normalization_metrics.csv",
@@ -232,7 +250,8 @@ def comparison1(universe: pd.DataFrame, mapping: dict, before: dict, after: dict
     write_csv(RESULTS_DIR / "comparison1_normalization_conversions.csv",
               ["원본 표기", "정규화 기준명", "해당 공고 수"], conversions)
     write_csv(RESULTS_DIR / "comparison1_normalization_top_rules.csv",
-              ["전_순위", "전_규칙", "전_지지도(공고)", "후_규칙(정규화명)", "후_순위", "순위변화"], rank_rows)
+              ["전_순위", "전_규칙", "전_지지도(공고)", "후_규칙(정규화명)", "후_순위", "순위변화", "후_상위10"],
+              rank_rows)
 
     md = ["# 비교 1 — 기술명 정규화 전후 비교", "",
           f"- 실험 조건: 동일 공고 집합({before['n_baskets']:,}건, 기술 목록 1개 이상), "
@@ -243,7 +262,7 @@ def comparison1(universe: pd.DataFrame, mapping: dict, before: dict, after: dict
           "## 1-2. 주요 변환 사례 (상위 15)", "",
           md_table(["원본 표기", "정규화 기준명", "해당 공고 수"], conversions), "",
           "## 1-3. 상위 규칙의 순위 변화 (전체 상위 10개 기준)", "",
-          md_table(["전 순위", "전 규칙", "전 지지도(공고)", "후 규칙(정규화명)", "후 순위", "변화"],
+          md_table(["전 순위", "전 규칙", "전 지지도(공고)", "후 규칙(정규화명)", "후 순위", "변화", "후 상위10"],
                    rank_rows), ""]
     (RESULTS_DIR / "comparison1_normalization.md").write_text("\n".join(md), encoding="utf-8")
 
@@ -254,7 +273,7 @@ def comparison1(universe: pd.DataFrame, mapping: dict, before: dict, after: dict
           f"3-조합: {len(before['frequent_itemsets'].get('3', []))}개 → "
           f"{len(after['frequent_itemsets'].get('3', []))}개")
     print(f"      - 규칙 수: {len(before['rules'])}개 → {len(after['rules'])}개, "
-          f"상위 10규칙 겹침 {overlap}개")
+          f"상위 10규칙 유지 {overlap}/10 (Interest순 {top_overlap(10, True)}/10)")
     print(f"      - 대표 변환: "
           + ", ".join(f"{r[0]}→{r[1]}({r[2]}공고)" for r in conversions[:5]))
     return md
