@@ -1,0 +1,4 @@
+﻿양방향 Interest 기준,묶음 수,묶음 목록,Interest 상위10 중 묶음,상위30 중 묶음,상위50 중 묶음,추천 상위5 중 묶음(입력 12개)
+0.3,17,"C–C++, CSS–HTML, CSS–JavaScript, Confluence–Jira, Docker–Kubernetes, Grafana–Prometheus, HTML–JavaScript, Hadoop–Spark, LLM–RAG, LangChain–LangGraph, NoSQL–RDBMS, PyTorch–TensorFlow, React–TypeScript, React Query–Zustand, Redux–Zustand, TanStack Query–Zustand, Vite–Webpack",9/10,28/30,44/50,4/60
+0.4,5,"CSS–HTML, Grafana–Prometheus, LangChain–LangGraph, PyTorch–TensorFlow, Vite–Webpack",8/10,24/30,36/50,1/60
+0.5,3,"CSS–HTML, Grafana–Prometheus, Vite–Webpack",4/10,15/30,26/50,0/60

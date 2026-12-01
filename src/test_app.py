@@ -56,6 +56,7 @@ print(f"[PASS] 매칭 공고 카드 렌더: expander 총 {len(at.expander)}개")
 df_val = at.dataframe[0].value
 assert "Lift(향상도)" in df_val.columns, f"Lift 열 없음: {list(df_val.columns)}"
 assert "Interest" in df_val.columns
+assert "원래 함께 쓰는 묶음" in df_val.columns, f"묶음 열 없음: {list(df_val.columns)}"
 print(f"[PASS] 추천 표에 Lift(향상도) 열 추가 (예: {df_val['Lift(향상도)'].iloc[0]})")
 all_text = " ".join(m.value for m in at.markdown) + " " + " ".join(c.value for c in at.caption)
 assert "기술 적합도" in all_text and "자카드" in all_text, "자카드 유사도 표시 없음"

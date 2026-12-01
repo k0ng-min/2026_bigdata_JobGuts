@@ -161,7 +161,8 @@ with st.sidebar:
     st.markdown(
         "- **Support(공고 수/비율)**: 기술 조합이 등장한 공고 수와 비율\n"
         "- **Confidence**: 조건 기술을 포함한 공고 중 결과 기술도 포함한 비율\n"
-        "- **Interest**: Confidence − 결과 기술의 기본 등장 비율")
+        "- **Interest**: Confidence − 결과 기술의 기본 등장 비율\n"
+        "- **🔗 묶음**: 두 방향 모두 Interest 0.3 이상인 기술 쌍")
     st.divider()
     st.subheader("데이터")
     b = load_backend() and jobguts.get_backend()
@@ -285,6 +286,7 @@ if "analysis" in st.session_state:
             "결과기술 기본비율": f"{r['consequent_base_rate']:.2f}",
             "Interest": f"{r['interest']:+.2f}",
             "Lift(향상도)": f"{r['lift']:.2f}x" if r.get("lift") is not None else "N/A(분모 0)",
+            "원래 함께 쓰는 묶음": ("🔗 " + ", ".join(r["bundle_with"])) if r.get("bundle_with") else "",
             "근거 상태": kept_set[r["tech"]]["status"],
         } for r in recs_sorted])
         st.dataframe(table, hide_index=True, width="stretch")
@@ -295,6 +297,8 @@ if "analysis" in st.session_state:
                       if verify["insufficient"] else ""))
         st.caption("※ Lift > 1.0 이면 두 기술이 우연보다 더 자주 함께 요구되는 양의 연관관계를 의미합니다 "
                    "(Lift = Confidence ÷ 결과 기술의 기본 등장 비율)")
+        st.caption("※ 🔗 원래 함께 쓰는 묶음: 보유 기술과 양방향 모두 Interest 0.3 이상인 기술(예: HTML–CSS). "
+                   "새로운 발견이라기보다 원래 같이 쓰는 도구라는 뜻입니다.")
     else:
         st.warning("선택 조건에서 추천할 규칙이 부족합니다. 직무·경력 조건을 넓혀보세요.")
         if verify.get("relaxation_note"):
