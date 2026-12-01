@@ -55,6 +55,21 @@ check("rules 조건 기술은 모두 보유 기술", all(set(x["antecedent"]) <=
       str([x["rule"] for x in recs if not set(x["antecedent"]) <= {"Java"}]))
 check("rules Interest 내림차순",
       [x["interest"] for x in recs] == sorted((x["interest"] for x in recs), reverse=True))
+r = agent.search_association_rules(["React"])
+ts = {x["tech"]: x for x in r["recommendations"]}
+check("묶음 표시: React→TypeScript는 묶음", ts.get("TypeScript", {}).get("bundle_with") == ["React"],
+      str(ts.get("TypeScript", {}).get("bundle_with")))
+r = agent.search_association_rules(["Java"])
+check("묶음 표시: Java 추천(Spring Boot 등)은 묶음 아님",
+      all(x["bundle_with"] == [] for x in r["recommendations"][:3]),
+      str([(x["tech"], x["bundle_with"]) for x in r["recommendations"][:3]]))
+import bundles  # noqa: E402
+toy = [{"antecedent": ["A"], "consequent": ["B"], "interest": 0.5},
+       {"antecedent": ["B"], "consequent": ["A"], "interest": 0.4},
+       {"antecedent": ["A"], "consequent": ["C"], "interest": 0.6},
+       {"antecedent": ["C"], "consequent": ["A"], "interest": 0.1}]
+check("묶음 판정: 양방향 모두 기준 이상만", bundles.mutual_pairs(toy, 0.3) == {frozenset("AB")}
+      and bundles.mutual_pairs(toy, 0.45) == set())
 
 # --- 도구 3: get_posting_evidence ---
 r = agent.get_posting_evidence(["Java", "Spring Boot"], job_group="Backend", max_results=2)

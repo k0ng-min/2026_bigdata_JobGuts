@@ -71,6 +71,7 @@ def get_backend() -> dict:
         return _BACKEND
 
     import pandas as pd
+    from bundles import mutual_pairs
     from normalize import apply_mapping
 
     with open(DICT_PATH, encoding="utf-8") as f:
@@ -94,6 +95,8 @@ def get_backend() -> dict:
         ],
         "canonical_universe": set(dictionary["aliases"].values()) | set(
             v for v in mapping.values()),
+        # 원래 함께 쓰는 묶음(양방향 Interest ≥ 0.3, 전체 정규화 후 규칙 기준) — src/bundles.py
+        "bundle_pairs": mutual_pairs(rules_db["overall_after"]["rules"]),
     }
     _BACKEND.update(backend)
     return _BACKEND
@@ -161,6 +164,8 @@ def _rule_pool(job_group: str | None, career_group: str | None) -> tuple[str, li
 
 
 def _collect_recommendations(rules: list[dict], owned: set[str]) -> list[dict]:
+    from bundles import bundle_partners
+    pairs = get_backend()["bundle_pairs"]
     """보유 기술을 조건으로 하는 규칙에서 추천 후보를 고른다.
 
     - 결과 기술이 1개인 규칙만 쓴다(추천 단위는 기술 하나. 결과가 2개인 규칙을 기술별로
@@ -192,6 +197,7 @@ def _collect_recommendations(rules: list[dict], owned: set[str]) -> list[dict]:
         "support_count": r["support_count"], "support_ratio": r["support_ratio"],
         "confidence": r["confidence"], "consequent_base_rate": r["consequent_base_rate"],
         "interest": r["interest"], "lift": r.get("lift"),
+        "bundle_with": bundle_partners(r["consequent"][0], owned, pairs),
     } for r in ranked]
 
 
@@ -230,6 +236,8 @@ def search_association_rules(techs: list[str], job_group: str | None = None,
             "interest": "confidence - 결과 기술의 기본 등장 비율",
             "lift": "향상도 = confidence / 결과 기술의 기본 등장 비율 "
                     "(1.0 초과면 우연보다 함께 요구되는 양의 연관관계)",
+            "bundle_with": "추천 기술과 '원래 함께 쓰는 묶음'인 보유 기술(양방향 Interest 0.3 이상). "
+                           "비어 있지 않으면 새로운 발견이 아니라 원래 같이 쓰는 도구라는 뜻",
         },
     }
 
@@ -472,6 +480,8 @@ SYSTEM_PROMPT = """당신은 국내 IT 채용공고 기술 조합 분석 프로�
   절대 수치를 추측하거나 만들지 않는다. 도구 결과에 없는 통계는 말하지 않는다.
 - 이미 보유한 기술은 추천 목록에서 제외하고, 근거 공고 수가 기준 미만이면 '자료 부족'으로 표시한다.
 - 조건을 확대해 결과를 냈다면 반드시 그 사실을 명시한다.
+- 추천 결과의 bundle_with 가 비어 있지 않은 기술은 "보유 기술과 원래 함께 쓰는 묶음"이라고 밝히고,
+  새로운 발견처럼 강조하지 않는다.
 - Support(건수와 비율 구분), Confidence, Interest(=Confidence − 결과 기술의 기본 등장 비율),
   Lift(향상도 = Confidence ÷ 결과 기술의 기본 등장 비율, 1.0 초과면 양의 연관관계)의 의미를
   처음 소개할 때 한 줄씩 설명한다.
