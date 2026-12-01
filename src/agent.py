@@ -324,6 +324,11 @@ def verify_and_filter_results(recommended_techs: list[str], owned_techs: list[st
             item["status"] = "근거 충분"
             kept.append(item)
 
+    # 근거 부족이 과반이면 조건을 한 단계 넓혀 다시 조회하도록 제안(에이전트가 판단해 재호출)
+    suggested_retry = None
+    if (job_group or career_group) and len(insufficient) > len(kept):
+        suggested_retry = ({"job_group": job_group, "career_group": None} if career_group and job_group
+                           else {"job_group": None, "career_group": None})
     note = None
     if not kept and (job_group or career_group):
         wide = _scope_mask(None, None)
@@ -337,6 +342,7 @@ def verify_and_filter_results(recommended_techs: list[str], owned_techs: list[st
                 + " 의 근거 공고를 확보할 수 있습니다(조건 변경 명시).")
     return {"owned_techs": sorted(owned), "removed_as_owned": sorted(set(removed)),
             "kept": kept, "insufficient": insufficient, "relaxation_note": note,
+            "suggested_retry": suggested_retry,
             "min_evidence_postings": MIN_EVIDENCE_POSTINGS}
 
 
@@ -455,6 +461,11 @@ SYSTEM_PROMPT = """당신은 국내 IT 채용공고 기술 조합 분석 프로�
 2. search_association_rules 로 직무·경력 조건에 맞는 규칙을 조회한다.
 3. 대표 추천 기술 2~3개에 대해 get_posting_evidence 로 실제 공고 근거를 확인한다.
 4. verify_and_filter_results 로 보유 기술을 제외하고 근거 부족 항목을 걸러낸 뒤 최종 답을 만든다.
+5. verify_and_filter_results 결과에 suggested_retry 가 있으면(근거 부족이 과반), 그 조건으로
+   search_association_rules 와 verify_and_filter_results 를 한 번씩 더 호출해 결과를 보강하고,
+   조건을 넓혔다는 사실을 답변에 밝힌다. 재조회는 한 번만 한다.
+6. [이전 대화 기억]이 주어지면 참고한다. 사용자가 이전 확인 질문에 답한 내용(예: TS → TypeScript)을
+   반영하고, 이전에 이미 추천한 기술을 다시 추천할 때는 그 사실을 밝힌다.
 
 [엄수 규칙]
 - 모든 수치(Support 건수·비율, Confidence, Interest, 근거 공고 수)는 도구가 반환한 값만 그대로 인용한다.
@@ -468,19 +479,104 @@ SYSTEM_PROMPT = """당신은 국내 IT 채용공고 기술 조합 분석 프로�
   "이 결과는 채용공고 내 동시 언급 통계이며, 학습 선후관계나 취업 성공을 보장하지 않습니다.\""""
 
 
-class SolarAgent:
-    """Upstage Solar(OpenAI 호환 API) 기반 Function Calling 에이전트."""
+# ================================================================ 답변 숫자 검증
+_NUM_IN_TEXT = re.compile(r"[-+−]?\d[\d,]*(?:\.\d+)?")
+_ANSWER_PATTERNS = [
+    ("percent", re.compile(r"(\d+(?:\.\d+)?)\s*%")),
+    ("count", re.compile(r"(\d[\d,]*)\s*(?:개\s*)?(?:공고|건)")),
+    ("decimal", re.compile(r"(?<![\w.])[-+−]?(\d+\.\d+)(?![\d%])")),
+]
 
-    def __init__(self, api_key: str | None = None):
-        from openai import OpenAI
-        self.api_key = api_key or load_api_key()
-        if not self.api_key:
-            raise AgentError(
-                "UPSTAGE_API_KEY 가 설정되지 않았습니다. 프로젝트 루트 또는 src/ 의 "
-                ".env 파일에 UPSTAGE_API_KEY=... 를 추가하세요.")
-        self.client = OpenAI(api_key=self.api_key, base_url=UPSTAGE_BASE_URL)
-        self.model = UPSTAGE_MODEL
+
+def _walk_numbers(obj, out: list[float]) -> None:
+    """도구 결과(JSON) 안의 모든 숫자. 문자열 안의 숫자(예: '근거 공고 12건')도 포함."""
+    if isinstance(obj, bool):
+        return
+    if isinstance(obj, (int, float)):
+        out.append(float(obj))
+    elif isinstance(obj, str):
+        for m in _NUM_IN_TEXT.findall(obj):
+            try:
+                out.append(float(m.replace(",", "").replace("−", "-")))
+            except ValueError:
+                pass
+    elif isinstance(obj, dict):
+        for v in obj.values():
+            _walk_numbers(v, out)
+    elif isinstance(obj, (list, tuple)):
+        for v in obj:
+            _walk_numbers(v, out)
+
+
+def check_grounding(answer: str, tool_results: list) -> dict:
+    """답변에 나온 통계 숫자가 도구 결과에 있는 값인지 확인한다.
+
+    검사 대상: 소수(0.35, +0.21), 퍼센트(15.2%), '공고/건'이 붙은 개수(380공고).
+    허용: 도구 결과의 값과 같거나(답변에 쓴 자릿수로 반올림해 비교), 0~1 비율을 %로 바꾼 값.
+    부호는 비교하지 않는다(−0.06과 -0.06 표기 차이 허용). 기술 이름 속 숫자(ES6, Vue3)는 대상이 아님.
+    """
+    vals: list[float] = []
+    _walk_numbers(tool_results, vals)
+    vals_abs = [abs(v) for v in vals]
+    pct = [v * 100 for v in vals_abs if v <= 1]
+    checked, unmatched = [], []
+    seen_spans: list[tuple[int, int]] = []
+    for kind, pat in _ANSWER_PATTERNS:
+        for m in pat.finditer(answer or ""):
+            if any(a <= m.start(1) < b for a, b in seen_spans):
+                continue
+            seen_spans.append((m.start(1), m.end(1)))
+            raw = m.group(1).replace(",", "")
+            x = abs(float(raw))
+            decimals = len(raw.split(".")[1]) if "." in raw else 0
+            tol = 0.5 * 10 ** (-decimals) + 1e-9
+            pool = pct + vals_abs if kind == "percent" else vals_abs
+            ok = any(abs(v - x) <= tol for v in pool)
+            checked.append(m.group(0).strip())
+            if not ok:
+                unmatched.append(m.group(0).strip())
+    return {"checked": len(checked), "unmatched": unmatched, "passed": not unmatched}
+
+
+def tool_summary(tool_results: list[tuple[str, dict]]) -> str:
+    """Solar 답변을 보류할 때 대신 보여 줄 도구 계산값 요약(마지막 연관규칙 조회 기준)."""
+    rules = [r for name, r in tool_results if name == "search_association_rules" and "recommendations" in r]
+    if not rules:
+        return "(도구 결과가 없어 요약할 수 없습니다.)"
+    r = rules[-1]
+    lines = [f"도구 계산값 요약 — 범위: {r['scope']} (장바구니 {r['n_baskets_in_scope']:,}건)"]
+    for x in r["recommendations"][:5]:
+        lines.append(f"- {x['tech']}: 근거 규칙 {x['rule']}, 지지도 {x['support_count']}공고"
+                     f"({x['support_ratio']:.1%}), Confidence {x['confidence']:.2f}, "
+                     f"Interest {x['interest']:+.2f}")
+    if r.get("condition_note"):
+        lines.append(f"- {r['condition_note']}")
+    lines.append("이 결과는 채용공고 내 동시 언급 통계이며, 학습 선후관계나 취업 성공을 보장하지 않습니다.")
+    return "\n".join(lines)
+
+
+# ================================================================ 에이전트 루프
+class SolarAgent:
+    """Upstage Solar(OpenAI 호환 API) 기반 Function Calling 에이전트.
+
+    client 를 넣으면 실제 API 대신 그 객체를 쓴다(테스트용 가짜 응답, src/fake_llm.py).
+    """
+
+    def __init__(self, api_key: str | None = None, client=None, model: str | None = None):
+        self.model = model or UPSTAGE_MODEL
+        if client is not None:
+            self.client = client
+        else:
+            from openai import OpenAI
+            self.api_key = api_key or load_api_key()
+            if not self.api_key:
+                raise AgentError(
+                    "UPSTAGE_API_KEY 가 설정되지 않았습니다. 프로젝트 루트 또는 src/ 의 "
+                    ".env 파일에 UPSTAGE_API_KEY=... 를 추가하세요.")
+            self.client = OpenAI(api_key=self.api_key, base_url=UPSTAGE_BASE_URL)
         self.tool_log: list[dict] = []
+        self.tool_results: list[tuple[str, dict]] = []
+        self.last_messages: list[dict] = []
 
     def _execute(self, name: str, arguments: str) -> dict:
         try:
@@ -496,6 +592,7 @@ class SolarAgent:
             "tool": name, "arguments": parsed_args,
             "summary": self._summarize(name, result),
         })
+        self.tool_results.append((name, result))
         return result
 
     @staticmethod
@@ -515,14 +612,52 @@ class SolarAgent:
         if name == "verify_and_filter_results":
             return (f"유지 {len(result.get('kept', []))}개, 보유 제외 "
                     f"{len(result.get('removed_as_owned', []))}개, 자료 부족 "
-                    f"{len(result.get('insufficient', []))}개")
+                    f"{len(result.get('insufficient', []))}개"
+                    + (f", 재조회 제안 {result['suggested_retry']}" if result.get("suggested_retry") else ""))
         return json.dumps(result, ensure_ascii=False)[:200]
 
+    @staticmethod
+    def _memory_block(memory: list[dict] | None) -> str:
+        if not memory:
+            return ""
+        lines = ["[이전 대화 기억] (최근 3개)"]
+        for i, m in enumerate(memory[-3:], 1):
+            lines.append(f"{i}. 입력: {m.get('input')} | 직무: {m.get('job_group') or '선택 안 함'} | "
+                         f"경력: {m.get('career_group') or '선택 안 함'} | "
+                         f"인식된 보유 기술: {', '.join(m.get('owned', [])) or '없음'} | "
+                         f"추천했던 기술: {', '.join(m.get('recommended', [])) or '없음'} | "
+                         f"확인 질문: {'; '.join(m.get('questions', [])) or '없음'}")
+        return "\n".join(lines) + "\n"
+
+    def _decisions(self) -> list[str]:
+        """도구 호출 기록에서 에이전트가 내린 판단(재조회 등)을 뽑는다."""
+        out = []
+        conds = [(c["arguments"].get("job_group"), c["arguments"].get("career_group"))
+                 for c in self.tool_log if c["tool"] == "search_association_rules"]
+        fmt = lambda c: f"직무={c[0] or '전체'}, 경력={c[1] or '전체'}"  # noqa: E731
+        for prev, cur in zip(conds, conds[1:]):
+            if cur != prev:
+                out.append(f"근거 부족으로 조건을 넓혀 재조회: {fmt(prev)} → {fmt(cur)}")
+        for name, r in self.tool_results:
+            if name == "lookup_tech_dict" and r.get("needs_user_confirmation"):
+                out.append("모호하거나 사전에 없는 입력 → 사용자 확인 질문")
+                break
+        return out
+
     def run(self, user_input: str, job_group: str | None = None,
-            career_group: str | None = None, max_turns: int = 8) -> dict:
-        """에이전트 루프. 반환: {answer, tool_log, model}."""
-        self.tool_log = []
-        context = (f"[사용자 조건] 보유 기술 입력: {user_input}\n"
+            career_group: str | None = None, max_turns: int = 10,
+            memory: list[dict] | None = None) -> dict:
+        """에이전트 루프.
+
+        반환: answer(화면에 보여 줄 답), answer_basis('solar' 또는 'tool_summary'),
+        solar_answer(모델 원문), grounding(숫자 검증 결과), decisions, tool_log, model,
+        memory_entry(다음 대화에 넘길 기억 한 줄), elapsed_sec
+        """
+        import time as _time
+        t0 = _time.perf_counter()
+        self.tool_log, self.tool_results = [], []
+        context = (self._memory_block(memory)
+                   + f"[사용자 조건] 보유 기술 입력: {user_input}\n"
                    f"관심 직무: {job_group or '선택 안 함'}\n"
                    f"경력 구분: {career_group or '선택 안 함'}\n"
                    f"위 조건으로 작업 절차에 따라 도구를 사용해 답변하세요.")
@@ -544,8 +679,30 @@ class SolarAgent:
                 continue
             last_content = msg.content or ""
             break
-        return {"answer": last_content or "(응답 없음)", "tool_log": self.tool_log,
-                "model": self.model}
+        self.last_messages = messages
+
+        solar_answer = last_content or "(응답 없음)"
+        grounding = check_grounding(solar_answer, [r for _, r in self.tool_results])
+        if not self.tool_results:
+            grounding["passed"] = False
+            grounding["reason"] = "도구를 한 번도 호출하지 않은 답변"
+        held = not grounding["passed"]
+        answer = tool_summary(self.tool_results) if held else solar_answer
+
+        owned, recommended, questions = [], [], []
+        for name, r in self.tool_results:
+            if name == "lookup_tech_dict":
+                owned = r.get("resolved_techs", owned)
+                questions = [q.get("question", "") for q in r.get("needs_user_confirmation", [])]
+            if name == "search_association_rules":
+                recommended = [x["tech"] for x in r.get("recommendations", [])][:5]
+        return {"answer": answer, "answer_basis": "tool_summary" if held else "solar",
+                "solar_answer": solar_answer, "grounding": grounding,
+                "decisions": self._decisions(), "tool_log": self.tool_log, "model": self.model,
+                "memory_entry": {"input": user_input, "job_group": job_group,
+                                 "career_group": career_group, "owned": owned,
+                                 "recommended": recommended, "questions": questions},
+                "elapsed_sec": round(_time.perf_counter() - t0, 2)}
 
 
 if __name__ == "__main__":  # 간단 CLI: 도구 백엔드 스모크
