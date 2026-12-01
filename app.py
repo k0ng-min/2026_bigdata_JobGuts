@@ -10,6 +10,7 @@ JOBGUTS 3단계 — Streamlit 웹 애플리케이션 (app.py)
 from __future__ import annotations
 
 import json
+import os
 import random
 import sys
 from pathlib import Path
@@ -38,9 +39,15 @@ def load_backend() -> bool:
     return True
 
 
+FAKE_MODE = os.environ.get("JOBGUTS_FAKE_LLM") == "1"  # 테스트 전용: Solar 대신 정해진 규칙의 가짜 응답
+
+
 @st.cache_resource
 def get_solar_agent():
     try:
+        if FAKE_MODE:
+            from fake_llm import FakeChatClient
+            return jobguts.SolarAgent(client=FakeChatClient(), model="fake-llm"), None
         return jobguts.SolarAgent(), None
     except jobguts.AgentError as e:
         return None, str(e)
@@ -72,6 +79,22 @@ def select_postings(state_key: str, pool_size: int, n: int, cond_key: tuple,
             sel = random.sample(range(pool_size), n)
         st.session_state[state_key] = {"cond": cond_key, "sel": sel, "random": True}
     return st.session_state[state_key]["sel"], st.session_state[state_key]["random"]
+
+
+def render_agent_output(out: dict) -> None:
+    """에이전트 결과 표시: 숫자 검증 결과에 따라 Solar 답변 또는 도구 계산값 요약."""
+    g = out.get("grounding", {})
+    if out.get("answer_basis") == "solar":
+        st.markdown(out["answer"])
+        st.caption(f"✅ 답변 속 통계 숫자 {g.get('checked', 0)}개를 도구 계산값과 대조 — 모두 일치")
+    else:
+        why = g.get("reason") or f"도구 결과와 다른 숫자: {', '.join(g.get('unmatched', []))}"
+        st.warning(f"Solar 답변을 보류하고 도구 계산값 요약을 표시합니다 ({why}).")
+        st.markdown(out["answer"])
+        with st.expander("보류된 Solar 원문 보기"):
+            st.markdown(out.get("solar_answer", ""))
+    for d in out.get("decisions", []):
+        st.caption(f"🧭 에이전트 판단: {d}")
 
 
 # ================================================================ 기술 그래프
@@ -130,6 +153,8 @@ def build_graph(owned: list[str], recommendations: list[dict]):
 # ================================================================ 사이드바
 with st.sidebar:
     st.header("🧩 JOBGUTS")
+    if FAKE_MODE:
+        st.warning("⚠️ 가짜 응답 모드(JOBGUTS_FAKE_LLM=1, 테스트 전용) — 에이전트 답변은 Solar가 아닙니다.")
     st.caption("국내 IT 채용공고 기술 조합 분석 · Upstage Solar 에이전트")
     st.divider()
     st.subheader("지표 정의")
@@ -180,21 +205,24 @@ if st.button("🔍 분석 실행", type="primary", disabled=not techs_input.stri
         verify = jobguts.verify_and_filter_results(
             [r["tech"] for r in rules_result["recommendations"]],
             user_techs, job_group, career_group)
-        solar_answer, solar_log, solar_error = "", [], None
+        solar_out, solar_log, solar_error = None, [], None
         solar, agent_err = get_solar_agent()
         if solar is None:
             solar_error = f"에이전트 초기화 실패: {agent_err}"
         else:
             try:
-                out = solar.run(", ".join(user_techs), job_group, career_group)
-                solar_answer, solar_log = out["answer"], out["tool_log"]
+                memory = st.session_state.setdefault("agent_memory", [])
+                solar_out = solar.run(", ".join(user_techs), job_group, career_group, memory=memory)
+                solar_log = solar_out["tool_log"]
+                memory.append(solar_out["memory_entry"])
             except Exception as e:
                 solar_error = f"{type(e).__name__}: {e}"
     st.session_state["run"] = {"user_techs": user_techs, "owned": owned,
                                "job": job_group, "career": career_group}
     st.session_state["analysis"] = {"rules": rules_result, "verify": verify,
-                                    "solar_answer": solar_answer, "solar_log": solar_log,
+                                    "solar_out": solar_out, "solar_log": solar_log,
                                     "solar_error": solar_error}
+    st.session_state["followups"] = []
 
 # ================================================================ 결과 출력
 if "analysis" in st.session_state:
@@ -223,9 +251,9 @@ if "analysis" in st.session_state:
         else:
             for call in a["solar_log"]:
                 st.markdown(f"- `{call['tool']}` — {call['summary']}")
-    if a["solar_answer"]:
+    if a["solar_out"]:
         st.subheader("🤖 Solar 에이전트 추천 답변")
-        st.markdown(a["solar_answer"])
+        render_agent_output(a["solar_out"])
         st.caption(DISCLAIMER)
 
     # ---- 추천 기술 표(정렬 기준 선택 + Lift 지표) ----
@@ -361,6 +389,38 @@ if "analysis" in st.session_state:
     if fig:
         st.subheader("🕸️ 기술 연결 그래프")
         st.plotly_chart(fig, width="stretch")
+
+    # ---- 에이전트에게 이어서 묻기(이번 세션의 대화 기억 사용) ----
+    if a["solar_out"] is not None:
+        st.subheader("💬 에이전트에게 이어서 묻기")
+        memory = st.session_state.setdefault("agent_memory", [])
+        st.caption(f"에이전트는 이번 세션의 이전 대화 {len(memory)}개(최근 3개 사용)를 기억해 답합니다. "
+                   "예: 확인 질문에 대한 답(‘TS는 TypeScript 맞아요’), 다른 보유 기술 조합")
+        follow = st.text_input("이어서 물어볼 내용 또는 보유 기술", key="followup_input")
+        c_ask, c_reset, _ = st.columns([1, 1, 3])
+        with c_ask:
+            ask = st.button("질문하기", key="followup_btn", disabled=not follow.strip())
+        with c_reset:
+            if st.button("대화 기억 지우기", key="memory_reset"):
+                st.session_state["agent_memory"] = []
+                st.session_state["followups"] = []
+                st.rerun()
+        if ask:
+            solar, _ = get_solar_agent()
+            try:
+                out = solar.run(follow, job_group, career_group, memory=memory)
+                memory.append(out["memory_entry"])
+                st.session_state.setdefault("followups", []).append({"q": follow, "out": out})
+            except Exception as e:
+                st.error(f"Solar 에이전트 오류: {type(e).__name__}: {e}")
+        for item in st.session_state.get("followups", []):
+            st.markdown(f"**🙋 {item['q']}**")
+            render_agent_output(item["out"])
+        with st.expander(f"에이전트 대화 기억 ({len(memory)}개)"):
+            for i, m in enumerate(memory, 1):
+                st.markdown(f"{i}. 입력 `{m['input']}` → 인식 {', '.join(m['owned']) or '없음'} / "
+                            f"추천 {', '.join(m['recommended']) or '없음'}"
+                            + (f" / 확인 질문: {'; '.join(m['questions'])}" if m["questions"] else ""))
 
 st.divider()
 st.caption("JOBGUTS · 데이터: young-cc/korean-it-recruit-dataset (master_merged_v5) · "
