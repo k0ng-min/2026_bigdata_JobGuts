@@ -165,26 +165,27 @@ def _collect_recommendations(rules: list[dict], owned: set[str]) -> list[dict]:
 
     - 결과 기술이 1개인 규칙만 쓴다(추천 단위는 기술 하나. 결과가 2개인 규칙을 기술별로
       펼치면 같은 기술이 여러 번 나오고, Interest도 두 기술 묶음 기준이라 맞지 않음).
+    - 조건 기술이 모두 보유 기술인 규칙만 쓴다. 예를 들어 Java만 가진 사용자에게
+      'CSS+Java → HTML'은 쓰지 않는다(그 수치는 CSS와 Java를 둘 다 요구하는 공고 기준이라
+      이 사용자에게 맞는 근거가 아님). 가린 기술 맞히기 실험에서 일부 일치 규칙을 넣어도
+      적중률 차이는 거의 없었다(hit@10 0.522 vs 0.526).
     - Interest <= 0 인 규칙은 제외한다(결과 기술이 원래 흔해서 생긴 규칙, 예: Java → Python).
-    - 기술마다 (일치 강도, Interest, 지지도)가 가장 큰 규칙 하나를 대표로 쓴다.
-    - 같은 순서로 정렬한다. 일치 강도 = 조건 기술 중 보유 기술 비율.
+    - 기술마다 (Interest, 지지도)가 가장 큰 규칙 하나를 대표로 쓰고, 같은 순서로 정렬한다.
     """
     cands: dict[str, dict] = {}
     for rule in rules:
         if len(rule["consequent"]) != 1:
             continue
-        ante, cons = set(rule["antecedent"]), set(rule["consequent"])
-        if not (ante & owned) or (cons & owned):
+        ante, tech = set(rule["antecedent"]), rule["consequent"][0]
+        if not ante <= owned or tech in owned:
             continue
         if rule["interest"] <= 0:
             continue
-        strength = len(ante & owned) / len(ante)
-        tech = rule["consequent"][0]
         cur = cands.get(tech)
-        if cur is None or (strength, rule["interest"], rule["support_count"]) > (
-                cur["_s"], cur["interest"], cur["support_count"]):
-            cands[tech] = {**rule, "_s": strength}
-    ranked = sorted(cands.values(), key=lambda r: (-r["_s"], -r["interest"], -r["support_count"]))
+        if cur is None or (rule["interest"], rule["support_count"]) > (
+                cur["interest"], cur["support_count"]):
+            cands[tech] = rule
+    ranked = sorted(cands.values(), key=lambda r: (-r["interest"], -r["support_count"]))
     return [{
         "tech": r["consequent"][0], "rule": f"{'+'.join(r['antecedent'])} → {r['consequent'][0]}",
         "antecedent": r["antecedent"],
@@ -198,8 +199,8 @@ def search_association_rules(techs: list[str], job_group: str | None = None,
                              career_group: str | None = None, max_results: int = 10) -> dict:
     """도구 2: 보유 기술을 조건부로 하는 연관규칙을 조회한다.
 
-    antecedent 가 보유 기술과 교집합이 있고 consequent 는 보유 밖인 규칙 중
-    Interest > 0 인 규칙만 (antecedent 일치 강도, Interest, 지지도) 순으로 상위를 반환한다.
+    consequent 는 보유 밖인 규칙 중
+    조건 기술이 모두 보유 기술이고 Interest > 0 인 규칙만 (Interest, 지지도) 순으로 상위를 반환한다.
     집단 내 규칙이 부족하면 전체 규칙으로 확대한 사실을 명시한다(조건 변경).
     """
     lookup = lookup_tech_dict(techs)
