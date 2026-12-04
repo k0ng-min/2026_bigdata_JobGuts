@@ -187,6 +187,8 @@ python src/run_agent.py --ping    # connection test: one plain reply + one tool 
 python src/run_agent.py --demo    # the 7 demo questions in data/demo_questions.json
 ```
 
+The model is `solar-pro4` by default (the model verified by real calls); set `UPSTAGE_MODEL` in `.env` or the shell to change it. The value is read when the agent is created, so `.env` works for both `run_agent.py` and the app.
+
 Each run appends one JSON line to `data/results/agent_runs.jsonl` (committed as evidence: success, time, tool calls, number-check result, answer). `--fake` runs the same flow with the fake model and writes to `agent_runs_fake.jsonl` (not committed).
 
 ### Data version

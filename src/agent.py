@@ -35,7 +35,7 @@ RULES_PATH = BASE_DIR / "data" / "results" / "rules.json"
 CLEANED_PATH = BASE_DIR / "data" / "processed" / "cleaned_jobs.parquet"
 
 UPSTAGE_BASE_URL = "https://api.upstage.ai/v1"
-UPSTAGE_MODEL = os.environ.get("UPSTAGE_MODEL", "solar-pro")
+DEFAULT_MODEL = "solar-pro4"   # 실제 호출로 검증한 모델(data/results/agent_runs.jsonl)
 
 JOB_GROUPS = ["Backend", "Frontend", "Fullstack", "Data/AI"]
 CAREER_GROUPS = ["신입/경력무관", "경력(최소1~3년)", "경력(3년+)"]
@@ -55,6 +55,16 @@ def load_api_key() -> str | None:
     load_dotenv(BASE_DIR / "src" / ".env", override=False)  # 없으면 src/.env 도 확인
     key = os.environ.get("UPSTAGE_API_KEY", "").strip()
     return key or None
+
+
+def resolve_model() -> str:
+    """UPSTAGE_MODEL 을 .env 를 읽은 뒤에 확인한다(셸 환경 변수 > .env > DEFAULT_MODEL).
+
+    모듈을 불러올 때 값을 고정하면 .env 를 읽기 전이라 설정이 무시되므로, 에이전트를 만들 때 읽는다.
+    """
+    load_dotenv(BASE_DIR / ".env")
+    load_dotenv(BASE_DIR / "src" / ".env", override=False)
+    return os.environ.get("UPSTAGE_MODEL", "").strip() or DEFAULT_MODEL
 
 
 # ================================================================ 데이터 백엔드
@@ -573,7 +583,7 @@ class SolarAgent:
     """
 
     def __init__(self, api_key: str | None = None, client=None, model: str | None = None):
-        self.model = model or UPSTAGE_MODEL
+        self.model = model or resolve_model()
         if client is not None:
             self.client = client
         else:
