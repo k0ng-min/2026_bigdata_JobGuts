@@ -11,6 +11,6 @@
    "purpose": "모호한 약어(TS) → 확인 질문"},
   {"id": "q6", "input": "TypeScript, React", "job_group": "Frontend", "career_group": null,
    "use_memory_from": "q5", "purpose": "이전 대화 기억 반영(확인 질문에 답한 상황)"},
-  {"id": "q7", "input": "Vue.js", "job_group": "Data/AI", "career_group": "경력(3년+)",
+  {"id": "q7", "input": "JavaScript", "job_group": "Data/AI", "career_group": "경력(3년+)",
    "purpose": "근거 부족 과반 → 조건을 넓혀 재조회"}
 ]
