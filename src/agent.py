@@ -211,6 +211,24 @@ def _collect_recommendations(rules: list[dict], owned: set[str]) -> list[dict]:
     } for r in ranked]
 
 
+def _rule_scope_note(scope: str, job_group: str | None, career_group: str | None) -> str | None:
+    """요청한 직무·경력 조건 중 연관규칙 계산에 쓰이지 않은 조건이 있으면 그 사실을 알린다.
+
+    규칙은 직무별·경력별로만 만들었고(직무×경력 조합은 표본이 작아 만들지 않음), 직무가 있으면
+    직무 규칙을 쓴다. 이때 경력 조건은 근거 공고 조회와 검증에만 적용된다.
+    """
+    unapplied = []
+    if job_group and scope != f"직무/{job_group}":
+        unapplied.append(f"직무={job_group}")
+    if career_group and scope != f"경력/{career_group}":
+        unapplied.append(f"경력={career_group}")
+    if not unapplied:
+        return None
+    return (f"연관규칙 수치는 '{scope}' 공고 기준이다. 요청 조건 중 {', '.join(unapplied)} 은(는) "
+            "규칙 계산에는 적용되지 않았고 근거 공고 조회·검증에만 적용된다"
+            "(직무×경력 조합별 규칙은 표본이 작아 만들지 않음).")
+
+
 def search_association_rules(techs: list[str], job_group: str | None = None,
                              career_group: str | None = None, max_results: int = 10) -> dict:
     """도구 2: 보유 기술을 조건부로 하는 연관규칙을 조회한다.
@@ -239,6 +257,7 @@ def search_association_rules(techs: list[str], job_group: str | None = None,
         "scope": scope, "n_baskets_in_scope": meta["n_baskets"],
         "owned_techs_used": sorted(owned),
         "recommendations": recs, "condition_note": condition_note,
+        "rule_scope_note": _rule_scope_note(scope, job_group, career_group),
         "unresolved_inputs": lookup["needs_user_confirmation"],
         "metric_definition": {
             "support_count/ratio": "기술 조합이 등장한 공고 수 / 전체 공고 중 비율",
@@ -490,6 +509,9 @@ SYSTEM_PROMPT = """당신은 국내 IT 채용공고 기술 조합 분석 프로�
   절대 수치를 추측하거나 만들지 않는다. 도구 결과에 없는 통계는 말하지 않는다.
 - 이미 보유한 기술은 추천 목록에서 제외하고, 근거 공고 수가 기준 미만이면 '자료 부족'으로 표시한다.
 - 조건을 확대해 결과를 냈다면 반드시 그 사실을 명시한다.
+- search_association_rules 결과에 rule_scope_note 가 있으면 연관규칙이 어느 공고 범위에서 계산됐는지
+  그 내용대로 밝힌다. 경력 조건은 근거 공고·검증에만 쓰였는데 규칙 수치까지 그 경력 조건에서 나온 것처럼
+  쓰지 않는다(예: "Data/AI·경력 3년+ 규칙" 대신 "Data/AI 직무 전체 규칙, 근거 공고는 경력 3년+").
 - 추천 결과의 bundle_with 가 비어 있지 않은 기술은 "보유 기술과 원래 함께 쓰는 묶음"이라고 밝히고,
   새로운 발견처럼 강조하지 않는다.
 - Support(건수와 비율 구분), Confidence, Interest(=Confidence − 결과 기술의 기본 등장 비율),
@@ -571,6 +593,8 @@ def tool_summary(tool_results: list[tuple[str, dict]]) -> str:
                      f"Interest {x['interest']:+.2f}")
     if r.get("condition_note"):
         lines.append(f"- {r['condition_note']}")
+    if r.get("rule_scope_note"):
+        lines.append(f"- {r['rule_scope_note']}")
     lines.append("이 결과는 채용공고 내 동시 언급 통계이며, 학습 선후관계나 취업 성공을 보장하지 않습니다.")
     return "\n".join(lines)
 

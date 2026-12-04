@@ -175,6 +175,7 @@ streamlit run app.py
 | Tool calls: dictionary lookup → association rules → posting evidence → verify/filter | `src/agent.py` | `python src/test_agent_loop.py` |
 | Number check: statistics in the answer must match tool outputs; otherwise the answer is held and a tool-value summary is shown | `check_grounding()` | same |
 | Retry: when most recommendations lack evidence, the agent widens the job/career condition once and re-verifies | `suggested_retry` in the verify tool | same |
+| Rule scope note: rules exist per job group or per career group (not per job × career, too few postings). When both are given, the rules come from the job group and the career condition is applied only to evidence and verification; the tool says so and the agent must state it | `rule_scope_note` in `search_association_rules` | `python src/test_agent_tools.py` |
 | Bundle mark: a recommended technology that forms a used-together bundle with an owned one (e.g. HTML–CSS) is marked 🔗 and the agent says it is not a new finding | `bundle_with` in `search_association_rules`, `src/bundles.py` | `python src/test_agent_tools.py` |
 | Session memory: the last 3 turns (recognized skills, recommendations, clarifying questions) are passed to the next turn; follow-up box in the app | `memory=` in `SolarAgent.run`, app "이어서 묻기" | `python src/test_app_agent.py` |
 

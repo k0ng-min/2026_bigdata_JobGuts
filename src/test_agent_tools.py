@@ -45,6 +45,13 @@ if top.get("lift") is not None and top["consequent_base_rate"] > 0:
 check("rules 보유기술 미포함", "Java" not in [x["tech"] for x in r["recommendations"]])
 r = agent.search_association_rules(["PyTorch"], career_group="신입/경력무관")
 check("rules 경력 스코프", r["scope"] == "경력/신입/경력무관", r["scope"])
+check("rules 범위 안내: 조건이 모두 적용되면 없음", r["rule_scope_note"] is None, str(r["rule_scope_note"]))
+r = agent.search_association_rules(["Java", "Spring"], job_group="Backend", career_group="신입/경력무관")
+note = r["rule_scope_note"] or ""
+check("rules 범위 안내: 직무+경력이면 경력은 규칙에 미적용이라고 밝힘",
+      r["scope"] == "직무/Backend" and "경력=신입/경력무관" in note and "근거 공고" in note, note)
+s = agent.tool_summary([("search_association_rules", r)])
+check("보류 요약에도 범위 안내 포함", note in s)
 r = agent.search_association_rules(["Java"])
 recs = r["recommendations"]
 check("rules Interest>0만 추천", all(x["interest"] > 0 for x in recs),
