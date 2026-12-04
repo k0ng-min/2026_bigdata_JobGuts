@@ -8,6 +8,7 @@
   - 모호한 약어는 확인 질문 판단을 기록, 이전 대화 기억이 다음 프롬프트에 들어감
   - 숫자 검증 함수 단위 동작, 연결 테스트(ping) 흐름
 """
+import os
 import sys
 from pathlib import Path
 
@@ -89,7 +90,25 @@ check("검증: 기술 이름 속 숫자는 검사하지 않음", g["passed"] and
 g = agent.check_grounding(f"Interest −{abs(spring['interest']):.2f}", res)
 check("검증: 부호 표기(−, -) 차이 허용", g["passed"], str(g))
 
-# 7. 연결 테스트 흐름
+# 7. 모델 설정: 셸 환경 변수 > .env > 기본값(.env 는 에이전트를 만들 때 읽는다)
+import tempfile  # noqa: E402
+_saved_env, _saved_base = os.environ.pop("UPSTAGE_MODEL", None), agent.BASE_DIR
+try:
+    with tempfile.TemporaryDirectory() as tmp:
+        agent.BASE_DIR = Path(tmp)
+        check("모델: .env 가 없으면 기본값", agent.resolve_model() == agent.DEFAULT_MODEL == "solar-pro4")
+        (Path(tmp) / ".env").write_text("UPSTAGE_MODEL=model-from-dotenv\n", encoding="utf-8")
+        check("모델: 불러온 뒤에 .env 를 읽어 반영", agent.resolve_model() == "model-from-dotenv")
+        os.environ["UPSTAGE_MODEL"] = "model-from-shell"
+        check("모델: 셸 환경 변수가 .env 보다 우선", agent.resolve_model() == "model-from-shell")
+        check("모델: 에이전트가 설정값 사용", agent.SolarAgent(client=FakeChatClient()).model == "model-from-shell")
+finally:
+    agent.BASE_DIR = _saved_base
+    os.environ.pop("UPSTAGE_MODEL", None)
+    if _saved_env is not None:
+        os.environ["UPSTAGE_MODEL"] = _saved_env
+
+# 8. 연결 테스트 흐름
 import run_agent  # noqa: E402
 rec = run_agent.ping(run_agent.make_agent(True), True)
 check("연결 테스트(가짜): 일반 대화 + 도구 호출", rec["ok"] and rec["plain_ok"] and rec["tool_call_ok"], str(rec))

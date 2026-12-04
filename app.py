@@ -239,6 +239,8 @@ if "analysis" in st.session_state:
     recs = rules_result["recommendations"]
     if rules_result.get("condition_note"):
         st.warning(rules_result["condition_note"])
+    if rules_result.get("rule_scope_note"):
+        st.info(rules_result["rule_scope_note"])
     verify = a["verify"]
     kept_set = {x["tech"]: x for x in verify["kept"]}
     recs_final = [r for r in recs if r["tech"] in kept_set]
