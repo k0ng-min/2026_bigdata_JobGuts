@@ -126,6 +126,19 @@ r = agent.get_posting_evidence(["Java", "Spring Boot"], job_group="Backend",
 check("evidence 풀 전체 반환(None)", len(r["evidence"]) == r["matched_postings"],
       f"{len(r['evidence'])}/{r['matched_postings']}")
 
+# --- 근거 문장: 기술 사전의 다른 표기도 같은 기술로 인정 ---
+check("근거: 본문 'Nest.js'를 NestJS 근거로 인정",
+      "Nest.js" in agent._evidence_sentence("스택: TypeScript, Nest.js, TypeORM", ["NestJS"]))
+check("근거: 다른 표기가 있어도 Java와 JavaScript는 구분",
+      agent._evidence_sentence("JavaScript 개발자 모집", ["Java"]) == "")
+check("근거: 한글 표기도 구분(자바스크립트는 Java 근거 아님, 스프링부트는 Spring 근거 아님)",
+      agent._evidence_sentence("자바스크립트 개발자", ["Java"]) == ""
+      and agent._evidence_sentence("스프링부트 경험", ["Spring"]) == ""
+      and agent._evidence_sentence("자바, 스프링 경험", ["Java", "Spring"]) != "")
+r = agent.get_posting_evidence(["Node.js", "NestJS"])
+check("근거: Node.js+NestJS 근거 공고 수가 다른 표기 포함으로 회복(60건 이상)",
+      r["matched_postings"] >= 60, str(r["matched_postings"]))
+
 # --- env 로더 ---
 key = agent.load_api_key()
 if key:

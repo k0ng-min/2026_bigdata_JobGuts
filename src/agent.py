@@ -272,6 +272,61 @@ def search_association_rules(techs: list[str], job_group: str | None = None,
 
 
 # ================================================================ 도구 3: 공고 원문 근거
+_SPELLINGS_CACHE: dict[int, dict[str, list[str]]] = {}
+
+
+def _tech_spellings(name: str) -> list[str]:
+    """기준명과 기술 사전에 있는 다른 표기(예: NestJS -> Nest.js, nestjs)를 긴 것부터 돌려준다.
+
+    본문에는 기준명 대신 다른 표기가 적힌 공고가 많다(예: Node.js+NestJS 공고 중 약 절반이
+    'Nest.js'). 다른 기술의 기준명과 같은 표기와 한 글자 표기는 오탐을 막기 위해 제외한다.
+    """
+    b = get_backend()
+    cache = _SPELLINGS_CACHE.get(id(b))
+    if cache is None:
+        canon = b["canonical_universe"]
+        cache = {}
+        for spelling, target in list(b["aliases"].items()) + list(b["mapping"].items()):
+            s = str(spelling).strip()
+            if len(s) < 2 or (s in canon and s != target):
+                continue
+            cache.setdefault(target, set()).add(s)
+        cache = {k: sorted(v, key=len, reverse=True) for k, v in cache.items()}
+        _SPELLINGS_CACHE.clear()
+        _SPELLINGS_CACHE[id(b)] = cache
+    seen, out = set(), []
+    for s in [name] + cache.get(name, []):
+        if s.lower() not in seen:
+            seen.add(s.lower())
+            out.append(s)
+    return out
+
+
+def _longer_other_spellings(name: str, spelling: str) -> list[str]:
+    """spelling 으로 시작하는 다른 기술의 표기(예: 자바 -> 자바스크립트, 스프링 -> 스프링부트)."""
+    _tech_spellings(name)  # 캐시 준비
+    cache = next(iter(_SPELLINGS_CACHE.values()))
+    key = ("__longer__", name, spelling)
+    if key not in cache:
+        low = spelling.lower()
+        cache[key] = [s for tech, spells in cache.items() if isinstance(tech, str) and tech != name
+                      for s in [tech] + spells if len(s) > len(low) and s.lower().startswith(low)]
+    return cache[key]
+
+
+def _find_tech(text: str, name: str):
+    """본문에서 기술(기준명 또는 사전의 다른 표기)이 처음 나오는 위치. 없으면 None."""
+    from tech_matching import text_pattern
+
+    for spelling in _tech_spellings(name):
+        longer = [s.lower() for s in _longer_other_spellings(name, spelling)]
+        for m in text_pattern(spelling).finditer(text):
+            tail = text[m.start():].lower()
+            if not any(tail.startswith(s) for s in longer):
+                return m
+    return None
+
+
 def _evidence_sentence(text: str, techs: list[str]) -> str:
     from tech_matching import text_pattern
 
@@ -279,8 +334,9 @@ def _evidence_sentence(text: str, techs: list[str]) -> str:
     for name in sorted(techs, key=len, reverse=True):
         # Use the same boundary-aware matcher used when validating technology
         # labels.  A plain substring search would treat "Java" in
-        # "JavaScript" as evidence for Java.
-        match = text_pattern(name).search(text)
+        # "JavaScript" as evidence for Java.  The dictionary's other spellings
+        # (Nest.js for NestJS) count as the same technology.
+        match = _find_tech(text, name)
         if not match:
             return ""  # Every requested technology must have textual evidence.
         pos.append((match.start(), match.end()))

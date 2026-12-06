@@ -2,26 +2,21 @@
 
 아래 내용은 그대로 복사해 다음 담당자에게 전달할 수 있다.
 
-## 1. 실제 Solar API function-calling 검증
+## 1. 실제 Solar API function-calling 검증 — 완료
 
 ### 현재 상태
 
-실제 Upstage Solar 서버에 요청하지 않았다. 작업 환경에 `UPSTAGE_API_KEY`가 없었기 때문이다. 따라서 실제 계정의 인증 성공, 모델 접근 권한, 서버의 실제 tool-call 형식은 아직 확인되지 않았다.
+해결됨. 이 문서를 쓴 작업 환경에는 `UPSTAGE_API_KEY`가 없어 실제 호출을 하지 못했지만, 실제 호출 검증은 이미 PR #5(2026-12-04)에서 키를 가진 팀원(김경선)의 환경으로 완료했다.
 
-### 이미 검증한 범위
+- 모델: `solar-pro4`(실제 제공 모델 `solar-pro4-260806`), 일반 응답·tool call 왕복 모두 성공
+- 시연 질문 7개 × 3회: 21회 모두 Solar 답변 채택, 답변 속 숫자 512개 중 도구 값과 불일치 0
+- 모호한 표기 확인 질문, 대화 기억, 근거 부족 시 재조회가 실제 호출에서 동작
+- 크레딧 부족 403 실패 기록부터 성공 기록까지 `data/results/agent_runs.jsonl`에 보관(키 미포함 확인)
+- 이 문서의 변경(타임아웃·오류 처리) 이후의 재검증 결과도 같은 기록 파일에 추가한다
 
-`src/test_solar_http.py`는 실제 OpenAI 호환 SDK 클라이언트와 로컬 HTTP mock을 사용한다. 일반 응답, 단일 tool call, 연속 tool call, 잘못된 tool 인자 JSON, 빈 응답, 잘못된 JSON, 401/403/429/500, timeout, 클라이언트 종료를 검증했다. 미해결 범위는 실제 계정·네트워크뿐이다.
+### 키가 없는 환경에서 확인하는 방법
 
-### 해결 절차
-
-1. 키를 채팅에 보내지 말고 프로젝트 로컬 `.env` 또는 배포 Secret에 `UPSTAGE_API_KEY`를 설정한다.
-2. `git check-ignore .env`로 Git 추적 대상이 아닌지 확인한다.
-3. 사용자 데이터가 아닌 단순 기술 질의 한 건으로 `SolarAgent`를 호출한다.
-4. tool 호출이 필요한 질의에서 도구 실행 후 최종 응답까지 확인한다.
-5. 401/403은 키·계정 권한, 모델 오류는 `UPSTAGE_MODEL`을 확인한다. 429는 rate limit·과금 한도를 확인한다.
-6. 로그에는 성공 여부와 상태 코드만 남기고 키·Authorization 헤더·사용자 원문을 남기지 않는다.
-
-완료 기준은 단일 실제 요청과 tool-call 왕복 성공, 실패 시 안전한 401/429/timeout 메시지 표시다.
+`src/test_solar_http.py`(실제 OpenAI 호환 SDK + 로컬 HTTP mock)와 `src/test_agent_loop.py`·`src/test_app_agent.py`(가짜 응답)로 일반 응답, 단일·연속 tool call, 잘못된 인자·빈 응답·잘못된 JSON, 401/403/429/500, timeout을 확인할 수 있다. 키는 팀원끼리 공유하지 않고, 실제 호출은 키를 가진 팀원이 `python src/run_agent.py --ping` / `--demo`로 실행한다.
 
 ## 2. 실제 운영 데이터 재현성
 
