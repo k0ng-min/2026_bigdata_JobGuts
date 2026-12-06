@@ -1,8 +1,14 @@
-# 작업 완료 요약
+# 작업 완료 상세 보고서
 
 기준 커밋 `50778eb` 이후의 변경을 검토·수정하고, 로컬 검증 가능한 범위의 파이프라인과 Streamlit 통합을 실제 실행했다.
 
-## 완료한 작업
+## 작업 범위와 기준
+
+- 기준 커밋: `50778eb`
+- 최종 커밋: `11b8303`
+- 대상: Python 데이터 파이프라인, Streamlit UI, Solar(OpenAI 호환) 에이전트, 테스트·문서·의존성
+
+## 실제로 완료한 작업
 
 - 공식 원본 데이터 다운로드 및 SHA-256 검증
 - 전처리, 정규화, Apriori 규칙 생성, exp1~8 실행
@@ -15,6 +21,29 @@
 - 임시 fixture 기반 다운로드→전처리→분석→앱 로딩 end-to-end 테스트 추가
 - 실제 Streamlit 서버 기동 및 health endpoint 확인
 
+### 실행 환경과 데이터
+
+- 프로젝트 `.venv`를 만들고 `requirements.txt`에 맞는 의존성을 설치했다.
+- `pip check`로 의존성 충돌이 없음을 확인했다.
+- 공식 원본을 다운로드하고 파일 크기와 SHA-256을 검증했다.
+- cleaned 11,024행, analysis basket 2,499개, 전체 규칙 4,423개를 생성했다.
+- 원본·대형 산출물은 `.gitignore` 정책에 따라 커밋하지 않았다.
+
+### 파서·매칭·다운로드
+
+- `src/input_parser.py`에서 쉼표·줄바꿈 입력은 항목을 보존하고, 기존 공백 입력은 알려진 기술일 때만 호환성 있게 분리한다.
+- `src/tech_matching.py`에서 입력을 `re.escape`한 리터럴로 매칭해 정규식 주입과 Java/JavaScript·React/React Native·Spring/Spring Boot 경계 오탐을 방지했다.
+- `src/normalize.py`, `src/preprocess.py`, `src/agent.py`가 공통 매칭 규칙을 사용한다.
+- 다운로드는 고유 `.part` 파일에 스트리밍하고 길이·SHA-256 검증 후에만 `os.replace()`한다. 실패 시 기존 파일을 보존하고 임시 파일을 정리한다.
+
+### Solar·Streamlit·테스트
+
+- `src/agent.py`에 30초 timeout, 재시도 0회, 401/403·429·5xx·timeout·빈 응답·잘못된 JSON 처리를 추가했다.
+- `app.py`는 mutable `SolarAgent` 캐시를 제거하고 요청 단위로 생성·종료한다. 데이터/API 키가 없을 때 traceback 대신 안전한 안내를 표시한다.
+- `src/test_solar_http.py`에서 실제 OpenAI 호환 SDK와 로컬 HTTP 서버로 일반 응답, 단일·연속 tool call, 오류 응답을 검증했다.
+- `src/test_integration.py`에서 임시 fixture 다운로드→전처리→분석→Streamlit 로딩을 검증했다.
+- `run_all.py`에 회귀·Solar mock·E2E 테스트를 포함했다.
+
 ## 검증 결과
 
 - `python run_all.py` (프로젝트 `.venv`): 통과, 15개 단계, exit code 0
@@ -24,6 +53,8 @@
 - Streamlit health endpoint: HTTP 200
 - Solar mock 통합: 통과
 - 실제 Solar API: API 키가 없어 미실행
+
+실행 명령은 `.venv\\Scripts\\python.exe run_all.py`, `-m compileall -q .`, `-m pip check`, `git diff --check`이며 모두 통과했다. `Streamlit /_stcore/health`도 HTTP 200이었다.
 
 ## 생성·수정된 주요 파일
 
