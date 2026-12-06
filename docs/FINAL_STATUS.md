@@ -52,7 +52,7 @@
 - `git diff --check`: 통과
 - Streamlit health endpoint: HTTP 200
 - Solar mock 통합: 통과
-- 실제 Solar API: API 키가 없어 미실행
+- 실제 Solar API: 이 작업 환경에는 키가 없어 실행하지 않음. 실제 호출 검증은 이미 PR #5(2026-12-04)에서 완료했다(시연 질문 7개 × 3회, 21회 모두 Solar 답변 채택, 답변 속 숫자 512개 중 불일치 0, 기록 `data/results/agent_runs.jsonl`). 이 문서의 변경 이후 재검증 결과도 같은 기록 파일에 추가한다
 
 실행 명령은 `.venv\\Scripts\\python.exe run_all.py`, `-m compileall -q .`, `-m pip check`, `git diff --check`이며 모두 통과했다. `Streamlit /_stcore/health`도 HTTP 200이었다.
 
@@ -61,3 +61,9 @@
 핵심 수정은 `app.py`, `src/agent.py`, `src/download_raw.py`, `src/preprocess.py`, `src/normalize.py`, `run_all.py`, `requirements.txt`이며, 공통 파서·매처와 회귀/통합 테스트를 `src/input_parser.py`, `src/tech_matching.py`, `src/test_*.py`에 추가했다.
 
 미해결 항목과 다음 담당자에게 전달할 정확한 조치는 `docs/UNRESOLVED_HANDOFF.md`에 복사 가능한 형태로 정리했다.
+
+## 후속 수정 (improve/handoff-fix)
+
+- 근거 문장·근거 공고 수: 본문에 기준명 대신 기술 사전의 다른 표기(예: NestJS → Nest.js)가 적힌 공고도 근거로 인정한다. 한글 표기는 더 긴 다른 기술 표기와 겹치면 제외한다(자바스크립트는 Java 근거 아님, 스프링부트는 Spring 근거 아님). 예: 전체 공고 Node.js+NestJS 근거 41건 → 70건
+- 본문에 기술 이름이 아예 없는 공고(기술 목록에만 있는 공고)는 계속 근거에서 제외한다. 그래서 근거 공고 수는 연관규칙의 지지도(기술 목록 기준)보다 작을 수 있다
+- 실제 Solar 검증 상태를 바로잡음(위 '검증 결과', `docs/UNRESOLVED_HANDOFF.md` 1번)
