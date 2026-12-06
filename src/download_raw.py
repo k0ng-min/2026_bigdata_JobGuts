@@ -5,7 +5,10 @@ the dataset owner uploads a new version. The SHA-256 below is the hash of the ve
 used in every result of this project; a different file stops the pipeline.
 """
 import hashlib
+import os
+import re
 import sys
+import tempfile
 from pathlib import Path
 
 import requests
@@ -26,36 +29,82 @@ def sha256_of(path: Path) -> str:
 
 def verify(path: Path = DEST) -> bool:
     """Return True when the file is exactly the version used for the reported results."""
+    expected = _expected_digest()
+    if not path.is_file():
+        print(f"[verify] missing file: {path.name}")
+        return False
     size = path.stat().st_size
     digest = sha256_of(path)
-    ok = size == EXPECTED_BYTES and digest == EXPECTED_SHA256
+    ok = size == EXPECTED_BYTES and digest == expected
     print(f"[verify] {path.name}: {size:,} bytes, sha256={digest[:12]}... -> "
           + ("OK (same version as reported results)" if ok else
              f"MISMATCH (expected {EXPECTED_BYTES:,} bytes, sha256={EXPECTED_SHA256[:12]}...)"))
     return ok
 
 
-def main() -> int:
+def _expected_digest() -> str:
+    if not isinstance(EXPECTED_SHA256, str) or not re.fullmatch(r"[A-Fa-f0-9]{64}", EXPECTED_SHA256):
+        raise ValueError("EXPECTED_SHA256 must be a 64-character hexadecimal digest")
+    if not isinstance(EXPECTED_BYTES, int) or EXPECTED_BYTES <= 0:
+        raise ValueError("EXPECTED_BYTES must be a positive integer")
+    return EXPECTED_SHA256.lower()
+
+
+def ensure_download() -> Path:
+    """Return a verified dataset, replacing an absent or corrupt copy safely."""
+    _expected_digest()  # Reject invalid pins before any network or file operation.
     DEST.parent.mkdir(parents=True, exist_ok=True)
-    if DEST.exists() and DEST.stat().st_size > 100_000_000:
-        print(f"[skip] already downloaded: {DEST} ({DEST.stat().st_size:,} bytes)")
-        return 0 if verify() else 1
-    print(f"[download] {URL}")
-    with requests.get(URL, stream=True, timeout=60) as r:
-        r.raise_for_status()
-        total = int(r.headers.get("content-length", 0))
-        done = 0
-        with open(DEST, "wb") as f:
-            for chunk in r.iter_content(chunk_size=1 << 20):
-                f.write(chunk)
-                done += len(chunk)
-                if total:
-                    print(f"\r  {done:,}/{total:,} bytes ({done * 100 // total}%)", end="", flush=True)
-                else:
-                    print(f"\r  {done:,} bytes", end="", flush=True)
-    print()
-    print(f"[done] {DEST} ({DEST.stat().st_size:,} bytes)")
-    return 0 if verify() else 1
+    if DEST.exists():
+        print(f"[verify] existing file: {DEST.name} ({DEST.stat().st_size:,} bytes)")
+        if verify(DEST):
+            return DEST
+        print("[redownload] existing file does not match the fixed dataset version")
+
+    # Do not expose a partially downloaded file as DEST.  A failed transfer can
+    # be retried without corrupting a previously verified copy.
+    # A unique file prevents two pipeline invocations from deleting or appending
+    # to one another's partial download.  It is in DEST's directory so replace
+    # is a same-filesystem atomic operation.
+    fd, partial_name = tempfile.mkstemp(prefix=f".{DEST.name}.", suffix=".part", dir=DEST.parent)
+    partial = Path(partial_name)
+    try:
+        with os.fdopen(fd, "wb") as f:
+            print(f"[download] {URL}")
+            with requests.get(URL, stream=True, timeout=60) as r:
+                r.raise_for_status()
+                # requests.iter_content decodes compressed responses.  Their
+                # Content-Length describes encoded bytes, not the bytes written.
+                encoding = r.headers.get("content-encoding", "identity").lower()
+                total = int(r.headers.get("content-length", 0)) if encoding == "identity" else 0
+                done = 0
+                for chunk in r.iter_content(chunk_size=1 << 20):
+                    if not chunk:
+                        continue
+                    f.write(chunk)
+                    done += len(chunk)
+                    if total:
+                        print(f"\r  {done:,}/{total:,} bytes ({done * 100 // total}%)", end="", flush=True)
+                    else:
+                        print(f"\r  {done:,} bytes", end="", flush=True)
+        print()
+        if total and done != total:
+            raise RuntimeError(f"incomplete download: expected {total:,} bytes, received {done:,}")
+        if not verify(partial):
+            raise RuntimeError("downloaded file does not match the pinned size and SHA-256")
+        os.replace(partial, DEST)
+        print(f"[done] {DEST.name} ({done:,} bytes)")
+        return DEST
+    finally:
+        partial.unlink(missing_ok=True)
+
+
+def main() -> int:
+    try:
+        ensure_download()
+    except (OSError, ValueError, requests.RequestException, RuntimeError) as e:
+        print(f"[failed] {type(e).__name__}: download or verification failed; check network, disk space and dataset pin")
+        return 1
+    return 0
 
 
 if __name__ == "__main__":

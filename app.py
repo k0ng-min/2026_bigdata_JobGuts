@@ -9,7 +9,6 @@ JOBGUTS 3단계 — Streamlit 웹 애플리케이션 (app.py)
 """
 from __future__ import annotations
 
-import json
 import os
 import random
 import sys
@@ -22,6 +21,7 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 import agent as jobguts  # src/agent.py — 도구 + SolarAgent
+from input_parser import parse_techs
 
 st.set_page_config(page_title="JOBGUTS — IT 채용공고 기술 조합 분석",
                    page_icon="🧩", layout="wide")
@@ -42,8 +42,13 @@ def load_backend() -> bool:
 FAKE_MODE = os.environ.get("JOBGUTS_FAKE_LLM") == "1"  # 테스트 전용: Solar 대신 정해진 규칙의 가짜 응답
 
 
-@st.cache_resource
 def get_solar_agent():
+    """Create a request-local agent.
+
+    SolarAgent records tool calls and results while it runs.  Caching that mutable
+    object would let concurrent Streamlit sessions overwrite one another's state.
+    The data backend remains cached separately because it is read-only after load.
+    """
     try:
         if FAKE_MODE:
             from fake_llm import FakeChatClient
@@ -51,11 +56,6 @@ def get_solar_agent():
         return jobguts.SolarAgent(), None
     except jobguts.AgentError as e:
         return None, str(e)
-
-
-def parse_techs(raw: str) -> list[str]:
-    parts = [p.strip() for p in raw.replace(",", " ").split()]
-    return [p for p in parts if p]
 
 
 def select_postings(state_key: str, pool_size: int, n: int, cond_key: tuple,
@@ -165,7 +165,12 @@ with st.sidebar:
         "- **🔗 묶음**: 두 방향 모두 Interest 0.3 이상인 기술 쌍")
     st.divider()
     st.subheader("데이터")
-    b = load_backend() and jobguts.get_backend()
+    try:
+        b = load_backend() and jobguts.get_backend()
+    except Exception:
+        st.error("분석 데이터가 없거나 올바르지 않습니다. 프로젝트 폴더에서 데이터를 생성해 주세요.")
+        st.code("python -m pip install -r requirements.txt\npython run_all.py")
+        st.stop()
     st.markdown(
         f"- 분석 대상 공고: **{sum(1 for s in b['posting_techs'] if s):,}건**\n"
         f"- 연관규칙(정규화 후): **{len(b['rules_db']['overall_after']['rules']):,}개**\n"
@@ -190,7 +195,8 @@ job_group = None if job_sel == "전체" else job_sel
 career_group = None if career_sel == "전체" else career_sel
 
 if st.button("🔍 분석 실행", type="primary", disabled=not techs_input.strip()):
-    user_techs = parse_techs(techs_input)
+    backend = jobguts.get_backend()
+    user_techs = parse_techs(techs_input, set(backend["aliases"]) | set(backend["mapping"]))
 
     # ---- 도구 1: 기술 사전 조회(모호하면 안내) ----
     lookup = jobguts.lookup_tech_dict(user_techs)
@@ -217,7 +223,9 @@ if st.button("🔍 분석 실행", type="primary", disabled=not techs_input.stri
                 solar_log = solar_out["tool_log"]
                 memory.append(solar_out["memory_entry"])
             except Exception as e:
-                solar_error = f"{type(e).__name__}: {e}"
+                solar_error = str(e) if isinstance(e, jobguts.AgentError) else "에이전트 처리 중 오류가 발생했습니다. 다시 시도해 주세요."
+            finally:
+                solar.close()
     st.session_state["run"] = {"user_techs": user_techs, "owned": owned,
                                "job": job_group, "career": career_group}
     st.session_state["analysis"] = {"rules": rules_result, "verify": verify,
@@ -363,7 +371,7 @@ if "analysis" in st.session_state:
     # ---- 실제 공고 근거(개수 선택 + 새로고침) ----
     if recs_sorted:
         st.subheader("📄 실제 채용공고 원문 근거")
-        combo = sorted(set(run["user_techs"]) | {recs_sorted[0]["tech"]})
+        combo = sorted(set(owned) | {recs_sorted[0]["tech"]})
         ev_key = (tuple(combo), job_group, career_group)
         if st.session_state.get("ev_pool_key") != ev_key:
             st.session_state["ev_pool"] = jobguts.get_posting_evidence(
@@ -412,13 +420,18 @@ if "analysis" in st.session_state:
                 st.session_state["followups"] = []
                 st.rerun()
         if ask:
-            solar, _ = get_solar_agent()
+            solar, agent_err = get_solar_agent()
             try:
+                if solar is None:
+                    raise jobguts.AgentError(agent_err)
                 out = solar.run(follow, job_group, career_group, memory=memory)
                 memory.append(out["memory_entry"])
                 st.session_state.setdefault("followups", []).append({"q": follow, "out": out})
             except Exception as e:
-                st.error(f"Solar 에이전트 오류: {type(e).__name__}: {e}")
+                st.error(str(e) if isinstance(e, jobguts.AgentError) else "에이전트 처리 중 오류가 발생했습니다. 다시 시도해 주세요.")
+            finally:
+                if solar is not None:
+                    solar.close()
         for item in st.session_state.get("followups", []):
             st.markdown(f"**🙋 {item['q']}**")
             render_agent_output(item["out"])

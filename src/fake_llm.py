@@ -44,10 +44,16 @@ class FakeChatClient:
 
     # -- 대화 기록에서 필요한 정보 읽기
     @staticmethod
+    def _parse_techs(raw: str) -> list[str]:
+        from input_parser import parse_techs
+        from normalize import ALIASES
+        return parse_techs(raw, set(ALIASES) | set(ALIASES.values()))
+
+    @staticmethod
     def _user_conditions(messages: list[dict]) -> dict:
         text = next(m["content"] for m in messages if m["role"] == "user")
         get = lambda key: re.search(rf"{key}: (.*)", text).group(1).strip()  # noqa: E731
-        techs = [t.strip() for t in re.split(r"[,\s]+", get("보유 기술 입력")) if t.strip()]
+        techs = FakeChatClient._parse_techs(get("보유 기술 입력"))
         job, career = get("관심 직무"), get("경력 구분")
         return {"techs": techs, "job_group": None if job == "선택 안 함" else job,
                 "career_group": None if career == "선택 안 함" else career, "text": text}
@@ -69,7 +75,7 @@ class FakeChatClient:
         if "[사용자 조건]" not in first_user:  # 연결 테스트(run_agent.py --ping)
             m = re.search(r"보유 기술 입력: (.*)", first_user)
             if tools and m:
-                techs = [t.strip() for t in re.split(r"[,\s]+", m.group(1)) if t.strip()]
+                techs = self._parse_techs(m.group(1))
                 return _reply("", [_ToolCall(0, "lookup_tech_dict", {"techs": techs})])
             return _reply("ok")
         cond = self._user_conditions(messages)

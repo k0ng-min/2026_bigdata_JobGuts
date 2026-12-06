@@ -27,6 +27,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 import pandas as pd
+from tech_matching import text_pattern
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
@@ -183,19 +184,8 @@ def _variant_key(name: str) -> str:
 
 
 def _text_pattern(name: str) -> re.Pattern:
-    """본문 등장 확인용 정규식 (ASCII 경계는 1단계와 동일한 방식)."""
-    t = name.strip()
-    low = t.lower()
-    if low == "java":
-        return re.compile(r"(?<![A-Za-z0-9])Java(?!\s*Script)(?![A-Za-z0-9])", re.IGNORECASE)
-    if low == "c":
-        return re.compile(r"(?<![A-Za-z0-9])C(?![A-Za-z0-9+#])")
-    if low == "r":
-        return re.compile(r"(?<![A-Za-z0-9])R(?![A-Za-z0-9])")
-    esc = re.escape(t)
-    if re.match(r"^[A-Za-z0-9]", t) and re.search(r"[A-Za-z0-9]$", t):
-        esc = r"(?<![A-Za-z0-9])" + esc + r"(?![A-Za-z0-9])"
-    return re.compile(esc, re.IGNORECASE)
+    """Backward-compatible wrapper for the shared, literal matcher."""
+    return text_pattern(name)
 
 
 def build_mapping(df: pd.DataFrame):
@@ -338,9 +328,9 @@ def main() -> int:
 
     n_unique_raw = len(freq)
     n_canon = len(set(resolved.values()))
-    print(f"[2] 기술 사전 저장: {DICT_PATH}")
+    print(f"[2] 기술 사전 저장: {DICT_PATH.name}")
     print(f"    - 사전 별칭 항목: {len(ALIASES):,}개 / 분리 보호 경계: {len(PROTECTED_SEPARATIONS)}그룹")
-    print(f"[3] 보류 목록 저장: {PENDING_PATH} ({len(pending):,}개)")
+    print(f"[3] 보류 목록 저장: {PENDING_PATH.name} ({len(pending):,}개)")
     by_status: Counter = Counter(p["status"].split("(")[0] for p in pending)
     for s, c in by_status.most_common():
         print(f"    - {s}: {c:,}개")

@@ -21,6 +21,10 @@ def check(name, cond, detail=""):
 agent.get_backend()
 check("backend 로드", True)
 
+# The evidence extractor must not use JavaScript as textual evidence for Java.
+check("evidence Java/JavaScript 경계", agent._evidence_sentence("JavaScript 개발", ["Java"]) == "")
+check("evidence 정확한 기술 발췌", "Java 개발" in agent._evidence_sentence("Java 개발 및 Spring 사용", ["Java"]))
+
 # --- 도구 1: lookup_tech_dict ---
 r = agent.lookup_tech_dict(["자바", "스프링부트", "Javascript", "리액트"])
 check("lookup 한글/별칭 변환", r["resolved_techs"] == ["Java", "JavaScript", "React", "Spring Boot"],

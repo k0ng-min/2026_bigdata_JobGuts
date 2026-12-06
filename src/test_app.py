@@ -1,11 +1,20 @@
 """Streamlit 앱 헤드리스 테스트 (AppTest): 렌더링 + 분석 실행 흐름 검증."""
 import sys
+import os
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 from streamlit.testing.v1 import AppTest
+import agent
+
+# This test validates local fallback and must never spend real API credit,
+# including on machines with UPSTAGE_API_KEY configured.
+os.environ["JOBGUTS_FAKE_LLM"] = "0"
+key_patch = patch.object(agent, "load_api_key", return_value=None)
+key_patch.start()
 
 at = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py"), default_timeout=180)
 at.run()
@@ -108,4 +117,5 @@ print(f"[INFO] plotly 차트 위젯 감지: {plotly_count}개 (세션 컴포넌�
 errors = [e.value for e in at.error]
 print(f"[INFO] 표시된 에러(예상: Solar 크레딧 403 안내): {errors[:1]}")
 print("APP TEST DONE — ALL PASS" if not at.exception else "APP TEST FAIL")
+key_patch.stop()
 sys.exit(0 if not at.exception else 1)

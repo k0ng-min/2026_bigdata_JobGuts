@@ -28,17 +28,13 @@ import sys
 from pathlib import Path
 
 import pandas as pd
-import requests
+from tech_matching import text_pattern
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 # ---------------------------------------------------------------- 경로/상수
 BASE_DIR = Path(__file__).resolve().parents[1]
 RAW_PATH = BASE_DIR / "data" / "raw" / "master_merged_v5.json"
-RAW_URL = (
-    "https://huggingface.co/datasets/young-cc/korean-it-recruit-dataset"
-    "/resolve/main/master_merged_v5.json"
-)
 PROCESSED_DIR = BASE_DIR / "data" / "processed"
 CLEANED_PATH = PROCESSED_DIR / "cleaned_jobs.parquet"
 REVIEW_PATH = PROCESSED_DIR / "review_needed.csv"
@@ -67,24 +63,9 @@ JOB_ORDER = ["Backend", "Frontend", "Fullstack", "Data/AI", "Other"]
 
 # ================================================================ [1] 다운로드
 def ensure_raw_file() -> Path:
-    RAW_PATH.parent.mkdir(parents=True, exist_ok=True)
-    if RAW_PATH.exists() and RAW_PATH.stat().st_size > 100_000_000:
-        print(f"[1] 원본 파일 확인: {RAW_PATH.name} ({RAW_PATH.stat().st_size:,} bytes)")
-        return RAW_PATH
-    print(f"[1] 다운로드 시작: {RAW_URL}")
-    with requests.get(RAW_URL, stream=True, timeout=120) as r:
-        r.raise_for_status()
-        total = int(r.headers.get("content-length", 0))
-        done = 0
-        with open(RAW_PATH, "wb") as f:
-            for chunk in r.iter_content(chunk_size=1 << 20):
-                f.write(chunk)
-                done += len(chunk)
-                pct = f"{done * 100 // total}%" if total else f"{done:,}B"
-                print(f"\r    {done:,}/{total:,} bytes ({pct})", end="", flush=True)
-    print()
-    print(f"    완료: {RAW_PATH} ({RAW_PATH.stat().st_size:,} bytes)")
-    return RAW_PATH
+    """Use the pinned, atomic downloader shared by every pipeline entrypoint."""
+    from download_raw import ensure_download
+    return ensure_download()
 
 
 # ================================================================ [2] 로드
@@ -151,17 +132,9 @@ def _tech_pattern(tech: str) -> re.Pattern | None:
     파이썬 \b 는 한글도 워드문자로 취급해 'React와' 같은 경우 매칭이 깨지므로,
     인접 문자가 ASCII 영숫자가 아님을 확인하는 룩어라운드로 경계를 만든다.
     """
-    t = tech.strip()
-    if not t:
+    if not tech or not tech.strip():
         return None
-    low = t.lower()
-    # substring 오탐 방지: 'Java'가 'JavaScript'에 묻히지 않도록 부정형 lookahead
-    if low == "java":
-        return re.compile(r"(?<![A-Za-z0-9])Java(?!\s*Script)(?![A-Za-z0-9])", re.IGNORECASE)
-    esc = re.escape(t)
-    if re.match(r"^[A-Za-z0-9]", t) and re.search(r"[A-Za-z0-9]$", t):
-        esc = r"(?<![A-Za-z0-9])" + esc + r"(?![A-Za-z0-9])"
-    return re.compile(esc, re.IGNORECASE)
+    return text_pattern(tech)
 
 
 def _tech_precision(raw_text: str, techs) -> tuple[int, int, list[str]]:

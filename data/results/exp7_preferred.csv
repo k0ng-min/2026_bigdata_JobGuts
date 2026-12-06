@@ -1,7 +1,7 @@
 ﻿항목,값,비고
-우대로 분류된 기술 언급,762/18578,4.1%
-우대 기술이 1개 이상인 공고,451/2499,18.0%
-단일 결과 규칙 수(전체 / 우대 제외),3887 / 3267,
+우대로 분류된 기술 언급,752/18578,4.0%
+우대 기술이 1개 이상인 공고,445/2499,17.8%
+단일 결과 규칙 수(전체 / 우대 제외),3887 / 3277,
 Interest 상위 10 유지,5/10,
 Interest 상위 20 유지,16/20,
 Java 입력 추천 상위5 (전체 → 우대 제외),"Spring Boot, Spring, MySQL, AWS, Git → Spring Boot, Spring, MySQL, AWS, Git",겹침 5/5
@@ -10,7 +10,7 @@ Kotlin 입력 추천 상위5 (전체 → 우대 제외),"Java, AWS, Spring, Redi
 React 입력 추천 상위5 (전체 → 우대 제외),"TypeScript, Next.js, JavaScript, CSS, Git → TypeScript, Next.js, JavaScript, Git, CSS",겹침 5/5
 TypeScript 입력 추천 상위5 (전체 → 우대 제외),"React, Next.js, Node.js, JavaScript, CSS → React, Next.js, JavaScript, Node.js, CSS",겹침 5/5
 Vue.js 입력 추천 상위5 (전체 → 우대 제외),"React, JavaScript, Java, HTML, CSS → React, JavaScript, Java, HTML, CSS",겹침 5/5
-Node.js 입력 추천 상위5 (전체 → 우대 제외),"TypeScript, React, NestJS, AWS, MySQL → TypeScript, AWS, React, NestJS, MySQL",겹침 5/5
+Node.js 입력 추천 상위5 (전체 → 우대 제외),"TypeScript, React, NestJS, AWS, MySQL → TypeScript, React, AWS, NestJS, MySQL",겹침 5/5
 Python 입력 추천 상위5 (전체 → 우대 제외),"FastAPI, Docker, PyTorch, Kubernetes, AWS → PyTorch, FastAPI, Docker, AWS, Kubernetes",겹침 5/5
 PyTorch 입력 추천 상위5 (전체 → 우대 제외),"Python, TensorFlow, Docker, Kubernetes, Git → Python, TensorFlow, Docker, Kubernetes, Git",겹침 5/5
 AWS 입력 추천 상위5 (전체 → 우대 제외),"Docker, GCP, Kubernetes, Python, MySQL → Docker, GCP, Kubernetes, Python, MySQL",겹침 5/5

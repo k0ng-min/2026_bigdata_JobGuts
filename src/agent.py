@@ -273,14 +273,19 @@ def search_association_rules(techs: list[str], job_group: str | None = None,
 
 # ================================================================ 도구 3: 공고 원문 근거
 def _evidence_sentence(text: str, techs: list[str]) -> str:
-    low = text.lower()
+    from tech_matching import text_pattern
+
     pos = []
     for name in sorted(techs, key=len, reverse=True):
-        i = low.find(name.lower())
-        if i >= 0:
-            pos.append((i, i + len(name)))
+        # Use the same boundary-aware matcher used when validating technology
+        # labels.  A plain substring search would treat "Java" in
+        # "JavaScript" as evidence for Java.
+        match = text_pattern(name).search(text)
+        if not match:
+            return ""  # Every requested technology must have textual evidence.
+        pos.append((match.start(), match.end()))
     if not pos:
-        return re.sub(r"\s+", " ", text[:120]).strip()
+        return ""
     s, e = max(0, min(p[0] for p in pos) - 30), min(len(text), max(p[1] for p in pos) + 50)
     return re.sub(r"\s+", " ", text[s:e]).strip()
 
@@ -310,28 +315,31 @@ def get_posting_evidence(techs: list[str], job_group: str | None = None,
     b = get_backend()
     lookup = lookup_tech_dict(techs)
     need = set(lookup["resolved_techs"])
-    if not need:
-        return {"error": "인식된 기술이 없습니다.", "lookup": lookup}
+    if not need or lookup["needs_user_confirmation"]:
+        return {"error": "요청 기술 전체를 확인할 수 없습니다. 기술명을 확인하세요.", "lookup": lookup}
     mask = _scope_mask(job_group, career_group)
 
     matched, evidence = 0, []
     for i, techs_set in enumerate(b["posting_techs"]):
         if not mask[i] or techs_set is None or not need.issubset(techs_set):
             continue
+        row = b["df"].iloc[i]
+        snippet = _evidence_sentence(row["raw_text"], sorted(need))
+        if not snippet:
+            continue
         matched += 1
         if max_results is None or len(evidence) < max_results:
-            row = b["df"].iloc[i]
             evidence.append({
                 "company": row["company"], "title": row["title"],
                 "job_group": row["job_group"], "career": row["career_group_kr"],
                 "posting_id": f"{row['source']}:{row['job_id']}",
-                "evidence_sentence": _evidence_sentence(row["raw_text"], sorted(need)),
+                "evidence_sentence": snippet,
             })
     return {
         "techs_searched": sorted(need), "scope_filters": {
             "job_group": job_group, "career_group": career_group},
         "matched_postings": matched, "evidence": evidence,
-        "note": "근거 문장은 공고 본문(raw_text)에서 기술명이 등장한 부분을 발췌한 것이다.",
+        "note": "근거 문장은 공고 본문(raw_text)에서 요청 기술이 경계까지 일치한 부분만 발췌한 것이다.",
     }
 
 
@@ -608,6 +616,7 @@ class SolarAgent:
 
     def __init__(self, api_key: str | None = None, client=None, model: str | None = None):
         self.model = model or resolve_model()
+        self._owns_client = client is None
         if client is not None:
             self.client = client
         else:
@@ -617,17 +626,23 @@ class SolarAgent:
                 raise AgentError(
                     "UPSTAGE_API_KEY 가 설정되지 않았습니다. 프로젝트 루트 또는 src/ 의 "
                     ".env 파일에 UPSTAGE_API_KEY=... 를 추가하세요.")
-            self.client = OpenAI(api_key=self.api_key, base_url=UPSTAGE_BASE_URL)
+            self.client = OpenAI(api_key=self.api_key, base_url=UPSTAGE_BASE_URL,
+                                 timeout=30.0, max_retries=0)
         self.tool_log: list[dict] = []
         self.tool_results: list[tuple[str, dict]] = []
         self.last_messages: list[dict] = []
+
+    def close(self) -> None:
+        """Release HTTP resources created by this agent, not injected clients."""
+        if self._owns_client:
+            self.client.close()
 
     def _execute(self, name: str, arguments: str) -> dict:
         try:
             args = json.loads(arguments or "{}")
             result = TOOL_FUNCTIONS[name](**args)
         except Exception as e:  # 도구 오류도 모델에게 전달해 재시도하게 한다
-            result = {"error": f"{type(e).__name__}: {e}"}
+            result = {"error": "도구 입력 또는 데이터 처리에 실패했습니다. 입력값을 확인해 주세요."}
         try:
             parsed_args = json.loads(arguments or "{}")
         except Exception:
@@ -698,6 +713,7 @@ class SolarAgent:
         memory_entry(다음 대화에 넘길 기억 한 줄), elapsed_sec
         """
         import time as _time
+        from openai import APIError, APIStatusError, APITimeoutError
         t0 = _time.perf_counter()
         self.tool_log, self.tool_results = [], []
         context = (self._memory_block(memory)
@@ -709,9 +725,26 @@ class SolarAgent:
                     {"role": "user", "content": context}]
         last_content = ""
         for _ in range(max_turns):
-            resp = self.client.chat.completions.create(
-                model=self.model, messages=messages,
-                tools=TOOL_SPECS, temperature=0.2)
+            try:
+                resp = self.client.chat.completions.create(
+                    model=self.model, messages=messages,
+                    tools=TOOL_SPECS, temperature=0.2)
+            except APITimeoutError:
+                raise AgentError("Solar 응답 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요.") from None
+            except APIStatusError as e:
+                if e.status_code in (401, 403):
+                    message = "Solar 인증 또는 이용 권한 오류입니다. UPSTAGE_API_KEY와 크레딧을 확인하세요."
+                elif e.status_code == 429:
+                    message = "Solar 요청 한도를 초과했습니다. 잠시 후 다시 시도해 주세요."
+                else:
+                    message = "Solar 서버 오류입니다. 잠시 후 다시 시도해 주세요."
+                raise AgentError(message) from None
+            except APIError:
+                raise AgentError("Solar 연결 또는 응답 형식 오류입니다. 네트워크를 확인하고 다시 시도해 주세요.") from None
+            except json.JSONDecodeError:
+                raise AgentError("Solar 응답을 해석할 수 없습니다. 잠시 후 다시 시도해 주세요.") from None
+            if not getattr(resp, "choices", None) or not getattr(resp.choices[0], "message", None):
+                raise AgentError("Solar가 올바른 응답을 반환하지 않았습니다. 다시 시도해 주세요.")
             msg = resp.choices[0].message
             if getattr(msg, "tool_calls", None):
                 messages.append({"role": "assistant", "content": msg.content or "",
@@ -722,14 +755,19 @@ class SolarAgent:
                                      "content": json.dumps(result, ensure_ascii=False)})
                 continue
             last_content = msg.content or ""
+            if not last_content.strip():
+                raise AgentError("Solar가 빈 응답을 반환했습니다. 다시 시도해 주세요.")
             break
+        else:
+            raise AgentError("Solar 도구 호출 횟수 한도에 도달했습니다. 질문을 간단히 바꿔 주세요.")
         self.last_messages = messages
 
         solar_answer = last_content or "(응답 없음)"
         grounding = check_grounding(solar_answer, [r for _, r in self.tool_results])
-        if not self.tool_results:
+        if not self.tool_results or all("error" in r for _, r in self.tool_results):
             grounding["passed"] = False
-            grounding["reason"] = "도구를 한 번도 호출하지 않은 답변"
+            grounding["reason"] = ("도구를 한 번도 호출하지 않은 답변" if not self.tool_results
+                                   else "성공한 도구 호출이 없는 답변")
         held = not grounding["passed"]
         answer = tool_summary(self.tool_results) if held else solar_answer
 

@@ -23,7 +23,7 @@ PIPELINE = [
     ("1단계 전처리", "src/preprocess.py"),
     ("2단계 기술명 정규화", "src/normalize.py"),
     ("2단계 Apriori 연관규칙", "src/apriori_analysis.py"),
-    ("분석 보강 실험 exp1~6", "src/experiments.py"),
+    ("분석 보강 실험 exp1~8", "src/experiments.py"),
 ]
 CHECKS = [
     ("1단계 스모크 테스트", "src/test_preprocess_smoke.py"),
@@ -33,6 +33,9 @@ CHECKS = [
     ("3단계 웹 앱 테스트", "src/test_app.py"),
     ("3단계 에이전트 루프 테스트(가짜 응답)", "src/test_agent_loop.py"),
     ("3단계 에이전트 화면 테스트(가짜 응답)", "src/test_app_agent.py"),
+    ("회귀 테스트(입력·매처·다운로드)", "src/test_regressions.py"),
+    ("Solar HTTP 계약 테스트(로컬 mock)", "src/test_solar_http.py"),
+    ("fixture 파이프라인·화면 오류 통합", "src/test_integration.py"),
 ]
 
 
