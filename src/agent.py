@@ -22,6 +22,7 @@ import json
 import os
 import re
 import sys
+from tech_matching import posting_body
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -230,7 +231,7 @@ def _rule_scope_note(scope: str, job_group: str | None, career_group: str | None
 
 
 def search_association_rules(techs: list[str], job_group: str | None = None,
-                             career_group: str | None = None, max_results: int = 10) -> dict:
+                             career_group: str | None = None, max_results: int | None = 10) -> dict:
     """도구 2: 보유 기술을 조건부로 하는 연관규칙을 조회한다.
 
     consequent 는 보유 밖인 규칙 중
@@ -318,7 +319,10 @@ def _find_tech(text: str, name: str):
     """본문에서 기술(기준명 또는 사전의 다른 표기)이 처음 나오는 위치. 없으면 None."""
     from tech_matching import text_pattern
 
+    lower_text = text.lower()
     for spelling in _tech_spellings(name):
+        if spelling.lower() not in lower_text:
+            continue
         longer = [s.lower() for s in _longer_other_spellings(name, spelling)]
         for m in text_pattern(spelling).finditer(text):
             tail = text[m.start():].lower()
@@ -376,15 +380,15 @@ def get_posting_evidence(techs: list[str], job_group: str | None = None,
     mask = _scope_mask(job_group, career_group)
 
     matched, evidence = 0, []
-    for i, techs_set in enumerate(b["posting_techs"]):
-        if not mask[i] or techs_set is None or not need.issubset(techs_set):
+    for i, (in_scope, body) in enumerate(zip(mask, b["df"]["raw_text"])):
+        if not in_scope:
             continue
-        row = b["df"].iloc[i]
-        snippet = _evidence_sentence(row["raw_text"], sorted(need))
+        snippet = _evidence_sentence(posting_body(body), sorted(need))
         if not snippet:
             continue
         matched += 1
         if max_results is None or len(evidence) < max_results:
+            row = b["df"].iloc[i]
             evidence.append({
                 "company": row["company"], "title": row["title"],
                 "job_group": row["job_group"], "career": row["career_group_kr"],
@@ -402,12 +406,15 @@ def get_posting_evidence(techs: list[str], job_group: str | None = None,
 # ================================================================ 도구 4: 검증·필터
 def verify_and_filter_results(recommended_techs: list[str], owned_techs: list[str],
                               job_group: str | None = None,
-                              career_group: str | None = None) -> dict:
+                              career_group: str | None = None, *,
+                              recommendations: list[dict] | None = None) -> dict:
     """도구 4: 보유 기술 제외 + 근거 공고 수 확인(부족하면 자료 부족/조건 변경 명시)."""
-    b = get_backend()
-    lookup = lookup_tech_dict(owned_techs)
-    owned = set(lookup["resolved_techs"])
-    mask = _scope_mask(job_group, career_group)
+    owned = set(lookup_tech_dict(owned_techs)["resolved_techs"])
+    if recommendations is None:
+        rules = search_association_rules(owned_techs, job_group, career_group, max_results=None)
+        recommendations = rules.get("recommendations", [])
+    combos = {r["tech"]: [*r["antecedent"], r["tech"]] for r in recommendations
+              if r["antecedent"] and owned.issuperset(r["antecedent"])}
 
     kept, removed, insufficient = [], [], []
     for tech in recommended_techs:
@@ -415,10 +422,14 @@ def verify_and_filter_results(recommended_techs: list[str], owned_techs: list[st
         if canon in owned:
             removed.append(canon)
             continue
-        postings = sum(1 for i, s in enumerate(b["posting_techs"])
-                       if mask[i] and s is not None and canon in s)
-        item = {"tech": canon, "evidence_postings": postings}
-        if postings < MIN_EVIDENCE_POSTINGS:
+        combo = combos.get(canon, [])
+        postings = (get_posting_evidence(combo, job_group, career_group, max_results=1)
+                    .get("matched_postings", 0) if combo else 0)
+        item = {"tech": canon, "evidence_techs": combo, "evidence_postings": postings}
+        if not combo:
+            item["status"] = "추천 규칙 없음(보유 기술에서 이 기술로 이어지는 연관규칙이 없어 근거를 셀 수 없음)"
+            insufficient.append(item)
+        elif postings < MIN_EVIDENCE_POSTINGS:
             item["status"] = f"자료 부족(조건 내 근거 공고 {postings}건 < {MIN_EVIDENCE_POSTINGS}건)"
             insufficient.append(item)
         else:
@@ -431,13 +442,9 @@ def verify_and_filter_results(recommended_techs: list[str], owned_techs: list[st
         suggested_retry = ({"job_group": job_group, "career_group": None} if career_group and job_group
                            else {"job_group": None, "career_group": None})
     note = None
-    if not kept and (job_group or career_group):
-        wide = _scope_mask(None, None)
-        wide_counts = {}
-        for item in insufficient:
-            wide_counts[item["tech"]] = sum(
-                1 for i, s in enumerate(b["posting_techs"])
-                if wide[i] and s is not None and item["tech"] in s)
+    if not kept and suggested_retry:
+        wide_counts = {item["tech"]: get_posting_evidence(item["evidence_techs"], **suggested_retry, max_results=1)
+                       .get("matched_postings", 0) for item in insufficient}
         note = ("선택 집단에서 근거가 부족합니다. 직무·경력 조건을 넓히면 "
                 + ", ".join(f"{k} {v}건" for k, v in wide_counts.items())
                 + " 의 근거 공고를 확보할 수 있습니다(조건 변경 명시).")
@@ -696,6 +703,16 @@ class SolarAgent:
     def _execute(self, name: str, arguments: str) -> dict:
         try:
             args = json.loads(arguments or "{}")
+            if name == "verify_and_filter_results":
+                for call, (tool, prior) in reversed(list(zip(self.tool_log, self.tool_results))):
+                    if tool != "search_association_rules" or "recommendations" not in prior:
+                        continue
+                    filters = ("job_group", "career_group")
+                    same_scope = all(call["arguments"].get(k) == args.get(k) for k in filters)
+                    owned = lookup_tech_dict(args["owned_techs"])["resolved_techs"]
+                    if same_scope and owned == prior["owned_techs_used"]:
+                        args["recommendations"] = prior["recommendations"]
+                        break
             result = TOOL_FUNCTIONS[name](**args)
         except Exception as e:  # 도구 오류도 모델에게 전달해 재시도하게 한다
             result = {"error": "도구 입력 또는 데이터 처리에 실패했습니다. 입력값을 확인해 주세요."}

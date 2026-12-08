@@ -218,6 +218,31 @@ def test_evidence() -> None:
         check("unknown requested item cannot silently narrow the query",
               "error" in agent.get_posting_evidence(["Java", "New Unknown Engine"]))
 
+        rules = {"recommendations": [{"tech": "Spring", "antecedent": ["Java"]}]}
+        paired = backend["df"].iloc[[1]]
+        for n in (9, 10):
+            rows = pd.concat([paired] * n, ignore_index=True)
+            distractors = pd.concat([
+                paired.assign(raw_text="JavaScript and Spring"),
+                paired.assign(raw_text="Java 관련 태그 Spring"),
+                paired.assign(job_group="Frontend"),
+                paired.assign(career_group_kr="another"),
+            ])
+            backend["df"] = pd.concat([rows, distractors], ignore_index=True)
+            verified = agent.verify_and_filter_results(
+                ["Spring"], ["Java", "unrelated"], "Backend", "test",
+                recommendations=rules["recommendations"])
+            if n == 9:
+                check("broader scope keeps the job filter and rule combination",
+                      "Spring 10건" in verified["relaxation_note"])
+            group = "kept" if n == 10 else "insufficient"
+            item, = verified[group]
+            evidence = agent.get_posting_evidence(item["evidence_techs"], "Backend", "test",
+                                                  max_results=None)
+            check(f"representative rule evidence threshold {n}",
+                  item["evidence_techs"] == ["Java", "Spring"]
+                  and n == item["evidence_postings"] == len(evidence["evidence"]))
+
 
 def test_fake_input_and_client_lifecycle() -> None:
     import sys

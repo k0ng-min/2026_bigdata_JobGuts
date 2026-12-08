@@ -98,12 +98,17 @@ check("evidence 상한 클램프(99→10)", len(r["evidence"]) <= 10, f"{len(r['
 
 # --- 도구 4: verify_and_filter_results ---
 r = agent.verify_and_filter_results(
-    ["Docker", "Kubernetes", "Java"], ["Java", "Spring"], job_group="Backend")
+    ["Spring Boot", "Docker", "Java"], ["Java", "Spring"], job_group="Backend")
 check("verify 보유 제외", "Java" in r["removed_as_owned"], str(r["removed_as_owned"]))
 check("verify 근거 확인", all("status" in x for x in r["kept"] + r["insufficient"]))
 techs_kept = {x["tech"]: x for x in r["kept"]}
-check("verify Docker 근거 충분", "Docker" in techs_kept and
-      techs_kept["Docker"]["evidence_postings"] >= 10)
+check("verify 추천 규칙 조합(Java+Spring Boot)이 본문에 함께 나온 공고로 근거 충분",
+      "Spring Boot" in techs_kept and techs_kept["Spring Boot"]["evidence_postings"] >= 10
+      and techs_kept["Spring Boot"]["evidence_techs"] == ["Java", "Spring Boot"],
+      str(techs_kept.get("Spring Boot")))
+docker = next(x for x in r["insufficient"] if x["tech"] == "Docker")
+check("verify 추천 규칙이 없는 기술은 '추천 규칙 없음'으로 표시",
+      docker["evidence_techs"] == [] and docker["status"].startswith("추천 규칙 없음"), docker["status"])
 
 # --- 보유 기술 매칭 공고 검색 ---
 r = agent.search_postings_by_techs(["Java"], job_group="Backend", max_results=5)
