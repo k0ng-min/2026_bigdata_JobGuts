@@ -146,6 +146,7 @@ networkx 3.7 and plotly 7.2.0. Use the project `.venv` interpreter after install
 ```bash
 python run_all.py              # data check -> stage 1 -> stage 2 -> experiments -> validation and tests
 python run_all.py --no-tests   # rebuild the result files only
+python run_all.py --skip-exp9  # skip the exp9 comparison (about 3–6 min); everything else runs
 ```
 
 `run_all.py` stops at the first failing step. It does not call the Solar API.
