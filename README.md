@@ -159,6 +159,7 @@ python run_all.py --no-tests   # rebuild the result files only
 | Stage 2 normalization | `python src/normalize.py` | `data/tech_dictionary.json`, `data/processed/pending_techs.csv` |
 | Stage 2 association rules | `python src/apriori_analysis.py` | `data/results/rules.json`, `comparison1~3_*.csv` |
 | Supporting experiments | `python src/experiments.py` | `data/results/exp1~exp8_*.csv`, `experiments.md` |
+| Missing-metadata comparison (about 3 min) | `python src/exp9_keep_incomplete.py` | `data/results/exp9_keep_incomplete.csv` |
 | Validation | `python src/test_preprocess_smoke.py`, `python src/verify_outputs.py`, `python src/verify_stage2.py` | console checks |
 | Stage 3 tool and app tests | `python src/test_agent_tools.py`, `python src/test_app.py` | console checks (no API key needed) |
 | Stage 3 agent tests (fake model) | `python src/test_agent_loop.py`, `python src/test_app_agent.py` | console checks (no API key needed) |
@@ -180,6 +181,8 @@ use commas to disambiguate. Matching now rejects partial compound-name evidence
 and requires all requested names in each evidence excerpt. Regenerate analysis
 outputs before comparing statistics. The updated exp5/exp7 CSVs reflect these matcher changes;
 exp4 timings vary by machine and load. Fixture data is confined to temporary directories.
+
+Recommendation verification (`verify_and_filter_results`) counts postings in the selected job and experience groups whose bodies mention every technology of the representative rule (antecedent + recommended technology). Ten matching postings count as sufficient evidence, and the same combination is checked when the search is broadened. A technology with no rule from the owned technologies is marked as having no recommendation rule.
 
 Missing/invalid generated data shows `python run_all.py` instructions in the app.
 Without `UPSTAGE_API_KEY`, local tables, evidence and graphs remain available.
@@ -237,6 +240,7 @@ The analysis questions, their decision criteria, current answers, rejected alter
 | `exp6_match_score.csv` | Jaccard vs share of required technologies covered, for ranking matched postings |
 | `exp7_preferred.csv` | Whether dropping "preferred" technologies (named in the postings' preferred-qualification text) changes rules and recommendations |
 | `exp8_bundles.csv` | How many top-interest rules are "used-together bundles" (interest ≥ threshold in both directions, thresholds 0.3 / 0.4 / 0.5) |
+| `exp9_keep_incomplete.csv` | What changes when postings without company/title (mostly saramin) and with unresolved experience are kept: the pipeline reruns in a temporary folder with `preprocess.KEEP_INCOMPLETE = True` and questions 1–4 are compared side by side. The main analysis files are not changed |
 
 ## Repository layout
 
@@ -258,6 +262,7 @@ The analysis questions, their decision criteria, current answers, rejected alter
 │   ├── normalize.py               # Stage 2 normalization
 │   ├── apriori_analysis.py        # Stage 2 Apriori and comparisons
 │   ├── experiments.py             # supporting experiments exp1~exp8
+│   ├── exp9_keep_incomplete.py    # comparison: keep postings with missing company/title
 │   ├── bundles.py                 # "used-together bundle" detection (both-direction interest)
 │   ├── agent.py                   # Stage 3 tools + Solar agent (number check, memory, retry)
 │   ├── run_agent.py               # Solar connection test and demo questions -> agent_runs.jsonl

@@ -28,7 +28,7 @@ import sys
 from pathlib import Path
 
 import pandas as pd
-from tech_matching import text_pattern
+from tech_matching import posting_body, text_pattern
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
@@ -40,6 +40,10 @@ CLEANED_PATH = PROCESSED_DIR / "cleaned_jobs.parquet"
 REVIEW_PATH = PROCESSED_DIR / "review_needed.csv"
 
 REQUIRED_COLS = ["source", "job_id", "company", "title", "raw_text"]
+# 비교 실험(exp9) 전용: True 면 회사명·제목이 없어도 출처·공고 ID·본문(30자 이상)이 있으면
+# 공고를 보존하고, 경력 미확정 공고도 전체·직무별 분석에 포함한다. 본 분석은 False(기본값).
+KEEP_INCOMPLETE = False
+REQUIRED_COLS_KEEP_INCOMPLETE = ["source", "job_id", "raw_text"]
 MIN_TEXT_LEN = 30        # 이보다 짧은 본문은 사실상 결측으로 본다
 DATAAI_MIN_COUNT = 500   # 데이터/AI 직무를 분석 대상에 포함할 최소 유효 공고 수
 SAMPLE_N = 20            # 기술 필드 검증용 표본 수
@@ -54,6 +58,7 @@ LABEL_MAP = {
     "5년이상": "EXP3P",
 }
 CAREER_NAME = {
+    "REVIEW": "경력 미확정",
     "ENTRY": "신입/경력무관",
     "EXP13": "경력(최소1~3년)",
     "EXP3P": "경력(3년+)",
@@ -80,11 +85,15 @@ def load_raw(path: Path) -> pd.DataFrame:
 # ================================================================ [3] 결측치 제거
 def drop_missing(df: pd.DataFrame) -> pd.DataFrame:
     n0 = len(df)
+    required = REQUIRED_COLS_KEEP_INCOMPLETE if KEEP_INCOMPLETE else REQUIRED_COLS
     work = df.copy()
-    for c in REQUIRED_COLS:
+    for c in required:
         work[c] = work[c].astype("string").str.strip()
-    mask_required = work[REQUIRED_COLS].isna().any(axis=1)
-    for c in REQUIRED_COLS:
+    if KEEP_INCOMPLETE:
+        for c in ("company", "title"):
+            work[c] = work.get(c, pd.Series("", index=work.index)).astype("string").fillna("").str.strip()
+    mask_required = work[required].isna().any(axis=1)
+    for c in required:
         mask_required |= work[c].eq("")
     mask_short = work["raw_text"].str.len() < MIN_TEXT_LEN
     n_missing = int(mask_required.sum())
@@ -107,22 +116,28 @@ def _norm_key(s: str) -> str:
     return re.sub(r"\s+", "", s).lower()
 
 
+def duplicate_posting_details(df: pd.DataFrame) -> pd.Series:
+    """같은 기업·제목·본문으로 식별할 수 있는 중복 공고를 표시한다.
+
+    기술 목록(final_techs/hard_skills)은 키에 전혀 사용하지 않는다. 회사명과 제목이 모두 없는
+    공고(KEEP_INCOMPLETE 에서만 남음)는 본문만으로 서로 다른 공고를 합치지 않는다.
+    """
+    keys = df[["company", "title", "raw_text"]].apply(lambda column: column.map(_norm_key))
+    identifiable = keys["company"].ne("") | keys["title"].ne("")
+    return identifiable & keys.duplicated()
+
+
 def drop_duplicates(df: pd.DataFrame) -> pd.DataFrame:
     n0 = len(df)
     # (a) source + job_id 조합 완전 중복 (같은 사이트 재수집)
     df = df.drop_duplicates(subset=["source", "job_id"], keep="first")
     n_after_a = len(df)
-    # (b) 동일 기업 + 제목 + 본문 (사이트 간 교차 중복 포함).
-    #     기술 목록(final_techs/hard_skills)은 키에 전혀 사용하지 않는다.
-    key = (
-        df["company"].map(_norm_key) + "||" + df["title"].map(_norm_key) + "||"
-        + df["raw_text"].map(_norm_key)
-    )
-    df = df.assign(_dup_key=key).drop_duplicates(subset=["_dup_key"], keep="first")
+    # (b) 동일 기업 + 제목 + 본문 (사이트 간 교차 중복 포함)
+    df = df.loc[~duplicate_posting_details(df)]
     n_after_b = len(df)
     print(f"[4] 중복 제거: (a) source+job_id -{n0 - n_after_a:,}건, "
           f"(b) 기업+제목+본문 -{n_after_a - n_after_b:,}건 -> {n_after_b:,}건")
-    return df.drop(columns=["_dup_key"]).reset_index(drop=True)
+    return df.reset_index(drop=True)
 
 
 # ================================================================ [5] 기술 목록 필드 검증
@@ -300,21 +315,9 @@ YEARS_PATTERNS = [
 ]
 CAREER_ONLY_PATTERN = re.compile(r"경력(?:자|직)")                   # 연수 불명 경력 언급
 
-# jobkorea의 raw_text는 페이지 전체를 긁은 것이라 하단에 다른 회사 추천공고·태그
-# 내비게이션이 붙어 있다(예: 추천공고의 '경력10년↑', 태그 목록의 '데이터사이언티스트').
-# 직무·경력 신호 추출에는 이 boilerplate 이후를 제거한 텍스트를 사용한다.
-# (저장 결과의 raw_text는 원본 그대로 보존한다.)
-BODY_TRUNCATE_MARKERS = ["관련 태그", "본 채용정보는", "무단전재"]
-
-
-def _signal_text(raw_text: str) -> str:
-    text = raw_text or ""
-    cut = len(text)
-    for marker in BODY_TRUNCATE_MARKERS:
-        i = text.find(marker)
-        if i != -1:
-            cut = min(cut, i)
-    return text[:cut]
+# 직무·경력 신호 추출에는 페이지 하단 boilerplate(추천공고·태그)를 뗀 본문을 쓴다
+# (tech_matching.posting_body, 저장 결과의 raw_text는 원본 그대로 보존).
+_signal_text = posting_body
 
 _RE_ENTRY = [re.compile(p) for p in ENTRY_PATTERNS]
 _RE_YEARS = [re.compile(p) for p in YEARS_PATTERNS]
@@ -467,9 +470,20 @@ def save_outputs(df: pd.DataFrame, tech_field: str) -> pd.DataFrame:
     review_out.to_csv(REVIEW_PATH, index=False, encoding="utf-8-sig")
     print(f"[8] 검토 대상 저장: {REVIEW_PATH.name} ({len(review_out):,}건, utf-8-sig)")
 
-    cleaned = df[df["career_group"] != "REVIEW"].copy()
+    cleaned = (df.copy() if KEEP_INCOMPLETE else df[df["career_group"] != "REVIEW"].copy())
     cleaned["career_group_kr"] = cleaned["career_group"].map(CAREER_NAME)
     cleaned["techs"] = cleaned[tech_field].map(lambda x: x if isinstance(x, list) else [])
+    if KEEP_INCOMPLETE:
+        # 새로 포함된 공고(회사명·제목 결측 또는 경력 미확정)는 두 기술 필드를 후보로,
+        # 본문에서 확인되는 기술만 쓴다.
+        recovered = (cleaned["company"].eq("") | cleaned["title"].eq("")
+                     | cleaned["career_group"].eq("REVIEW"))
+        for idx, row in cleaned.loc[recovered].iterrows():
+            text = posting_body(row["raw_text"])
+            candidates = dict.fromkeys(t for field in ("final_techs", "hard_skills")
+                                       for t in (row[field] if isinstance(row[field], list) else [])
+                                       if isinstance(t, str) and t.strip())
+            cleaned.at[idx, "techs"] = [t for t in candidates if text_pattern(t).search(text)]
     cleaned["n_techs"] = cleaned["techs"].map(len)
     keep = ["source", "job_id", "company", "title", "location",
             "experience_level", "career_group", "career_group_kr", "career_text_min_years",
@@ -487,7 +501,7 @@ def print_stats(cleaned: pd.DataFrame):
     print("=" * 74)
     cleaned = cleaned.copy()
     cleaned["career_kr"] = cleaned["career_group"].map(CAREER_NAME)
-    order_c = ["신입/경력무관", "경력(최소1~3년)", "경력(3년+)"]
+    order_c = ["신입/경력무관", "경력(최소1~3년)", "경력(3년+)", "경력 미확정"]
     tab = pd.crosstab(cleaned["job_group"], cleaned["career_kr"])
     tab = tab.reindex(index=[j for j in JOB_ORDER if j in tab.index],
                       columns=[c for c in order_c if c in tab.columns], fill_value=0)

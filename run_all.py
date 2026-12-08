@@ -24,6 +24,7 @@ PIPELINE = [
     ("2단계 기술명 정규화", "src/normalize.py"),
     ("2단계 Apriori 연관규칙", "src/apriori_analysis.py"),
     ("분석 보강 실험 exp1~8", "src/experiments.py"),
+    ("비교 실험 exp9(결측 공고 포함, 약 3분)", "src/exp9_keep_incomplete.py"),
 ]
 CHECKS = [
     ("1단계 스모크 테스트", "src/test_preprocess_smoke.py"),
