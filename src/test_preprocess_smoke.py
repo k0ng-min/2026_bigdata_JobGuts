@@ -5,6 +5,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
+import pandas as pd
+
 import preprocess as pp
 
 ok = True
@@ -79,6 +81,30 @@ r = pp.classify_career("1~3년차", "경력 2년 이상")
 check("career 일치 EXP13", r["group"], "EXP13")
 r = pp.classify_career("5년이상", "경력 3년 이상")
 check("career 세부차이 본문우선", r["group"], "EXP13")
+
+# --- 공고 중복 ---
+body = "백엔드 개발자를 모집합니다. 서버 개발과 서비스 운영 업무를 담당합니다."
+rows = pd.DataFrame(
+    [
+        ("site-a", "1", None, None, body),
+        ("site-a", "1", None, None, body + " 추가 정보"),
+        ("site-b", "2", None, None, body),
+        ("site-a", "3", "Example Co", "백엔드 개발자", body),
+        ("site-b", "4", "exampleco", "백엔드 개발자", body),
+        ("site-a", "5", None, "서버 개발자", body),
+        ("site-b", "6", None, "서버 개발자", body),
+    ],
+    columns=["source", "job_id", "company", "title", "raw_text"],
+)
+pp.KEEP_INCOMPLETE = True  # 회사명·제목 결측 공고 보존은 비교 실험(exp9) 모드에서만
+deduped = pp.drop_duplicates(pp.drop_missing(rows))
+pp.KEEP_INCOMPLETE = False
+check("기본 모드: 회사명·제목 결측 공고는 제외", len(pp.drop_missing(rows)), 2)
+check("동일 출처·ID 중복 제거", deduped["job_id"].tolist().count("1"), 1)
+check("회사명·제목이 모두 없는 서로 다른 공고 보존",
+      deduped.loc[deduped["title"].eq(""), "job_id"].tolist(), ["1", "2"])
+check("회사명·제목 중 하나라도 있는 공고는 본문과 함께 중복 검사",
+      deduped.loc[deduped["title"].ne(""), "job_id"].tolist(), ["3", "5"])
 
 # --- 기술 패턴 ---
 check("tech Java not in JavaScript", bool(pp._tech_pattern("Java").search("JavaScript 개발")), False)

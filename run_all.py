@@ -5,6 +5,7 @@ JOBGUTS 전체 파이프라인 한 번에 실행 (run_all.py)
 
     python run_all.py            # 데이터 확인 → 1단계 → 2단계 → 실험 → 검증·테스트
     python run_all.py --no-tests # 결과 파일만 다시 만들기
+    python run_all.py --skip-exp9 # 비교 실험 exp9(약 3~6분)만 건너뛰기(시연·빠른 확인용)
 
 각 단계는 별도 프로세스로 실행하고, 하나라도 실패하면 그 자리에서 멈춘다.
 Solar API를 호출하는 단계는 포함하지 않는다(키·크레딧이 필요하고 결과가 매번 달라질 수 있음).
@@ -24,6 +25,7 @@ PIPELINE = [
     ("2단계 기술명 정규화", "src/normalize.py"),
     ("2단계 Apriori 연관규칙", "src/apriori_analysis.py"),
     ("분석 보강 실험 exp1~8", "src/experiments.py"),
+    ("비교 실험 exp9(결측 공고 포함, 약 3분)", "src/exp9_keep_incomplete.py"),
 ]
 CHECKS = [
     ("1단계 스모크 테스트", "src/test_preprocess_smoke.py"),
@@ -52,6 +54,10 @@ def run(label: str, script: str) -> float:
 
 def main() -> int:
     steps = PIPELINE + ([] if "--no-tests" in sys.argv else CHECKS)
+    if "--skip-exp9" in sys.argv:
+        steps = [s for s in steps if not s[1].endswith("exp9_keep_incomplete.py")]
+        print("exp9(결측 공고 포함 비교)는 건너뜁니다. 결과는 저장소의 "
+              "data/results/exp9_keep_incomplete.csv 를 참고하세요.")
     timings = [(label, run(label, script)) for label, script in steps]
     print(f"\n{'=' * 74}\n전체 완료 — 단계별 소요 시간\n{'=' * 74}")
     for label, sec in timings:
