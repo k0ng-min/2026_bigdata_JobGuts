@@ -5,7 +5,7 @@
 ## 작업 범위와 기준
 
 - 기준 커밋: `50778eb`
-- 최종 커밋: `11b8303`
+- 최종 커밋: `27fd797`(현재 main). 이 문서는 `50778eb` 이후의 변경을 다루며, 그 뒤 작업은 아래 '후속 수정', '정비호 제안 반영', '깨끗한 clone 재현 확인'에 이어 적었다
 - 대상: Python 데이터 파이프라인, Streamlit UI, Solar(OpenAI 호환) 에이전트, 테스트·문서·의존성
 
 ## 실제로 완료한 작업
@@ -46,13 +46,13 @@
 
 ## 검증 결과
 
-- `python run_all.py` (프로젝트 `.venv`): 통과, 15개 단계, exit code 0
+- `python run_all.py` (프로젝트 `.venv`): 통과, 16개 단계(exp9 포함), exit code 0. `--skip-exp9`로 실행하면 15개 단계
 - `python -m compileall -q .`: 통과
 - `pip check`: 통과
 - `git diff --check`: 통과
 - Streamlit health endpoint: HTTP 200
 - Solar mock 통합: 통과
-- 실제 Solar API: 이 작업 환경에는 키가 없어 실행하지 않음. 실제 호출 검증은 이미 PR #5(2026-12-04)에서 완료했다(시연 질문 7개 × 3회, 21회 모두 Solar 답변 채택, 답변 속 숫자 512개 중 불일치 0, 기록 `data/results/agent_runs.jsonl`). 이 문서의 변경 이후 재검증 결과도 같은 기록 파일에 추가한다
+- 실제 Solar API: 이 작업 환경에는 키가 없어 실행하지 않음. 실제 호출 검증은 PR #5(2026-12-04)에서 처음 완료했고, PR #6·#7 이후에도 다시 실행했다(누적 시연 질문 7개 × 5회, 35회 모두 Solar 답변 채택, 답변 속 숫자 937개 중 불일치 0, 기록 `data/results/agent_runs.jsonl`)
 
 실행 명령은 `.venv\\Scripts\\python.exe run_all.py`, `-m compileall -q .`, `-m pip check`, `git diff --check`이며 모두 통과했다. `Streamlit /_stcore/health`도 HTTP 200이었다.
 
@@ -73,3 +73,12 @@
 - 추천 근거 판정: 추천 기술 하나의 등장 공고 수 대신, 대표 규칙의 조건 기술과 추천 기술이 모두 같은 공고 본문에 나온 공고 수로 판정한다(10건 이상이면 근거 충분, 조건을 넓혀 다시 조회할 때도 같은 조합). 보유 기술에서 이어지는 규칙이 없는 기술은 '추천 규칙 없음'으로 표시한다
 - 본문 boilerplate(하단 추천공고·태그) 제거 함수를 `tech_matching.posting_body`로 옮겨 전처리와 근거 조회가 함께 쓴다
 - 회사명·제목 결측 공고 보존은 본 분석에 넣지 않고 비교 실험 exp9로 제시한다(`preprocess.KEEP_INCOMPLETE`, 기본값 False). 본 분석 결과 파일은 바뀌지 않는다. 비교 결과와 판단 근거는 `docs/analysis_questions.md`의 '버린 것이 결과에 주는 영향'
+
+## 깨끗한 clone 재현 확인 (2026-12-08, main `0f36f89`)
+
+- 환경: Linux, Python 3.13.18, 새 venv에 `requirements.txt` 설치, `.env` 없음(API 키 없이 실행)
+- 데이터: `master_merged_v5.json` 크기·SHA-256 일치
+- `python run_all.py --skip-exp9`: 15개 단계 모두 통과, 85.9초
+- `python src/exp9_keep_incomplete.py`: 155.5초
+- 결과: 파이프라인이 다시 쓰는 커밋 파일 16개(`data/results/`의 CSV 15개와 `data/tech_dictionary.json`) 중 15개가 커밋본과 바이트 단위로 같다. 다른 것은 `exp4_apriori_cost.csv`의 실행 시간 한 줄(커밋본 0.420초, 이 환경 0.219초)뿐이며, 실행 환경에 따라 달라지는 값이다
+- `src/test_regressions.py`는 깨끗한 clone에서 단독으로 실행하면 `data/results/rules.json`이 없어 실패했다. 검사 2개가 가짜 데이터 블록 밖에서 실제 파일을 읽고 있었기 때문이다. `run_all.py` 안에서는 그 시점에 rules.json이 이미 만들어져 있어 통과했으므로 드러나지 않았다. 두 검사를 가짜 데이터 블록 안으로 옮겨, 데이터 없이 단독 실행해도 전부 통과한다

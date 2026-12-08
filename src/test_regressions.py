@@ -195,10 +195,6 @@ def test_evidence() -> None:
     import agent
     import pandas as pd
 
-    check("partial textual evidence is rejected",
-          agent._evidence_sentence("JavaScript and Spring", ["Java", "Spring"]) == "")
-    check("all requested technologies are excerpted",
-          "Java and Spring" in agent._evidence_sentence("Java and Spring", ["Java", "Spring"]))
     backend = {
         "mapping": {"Java": "Java", "Spring": "Spring"},
         "aliases": {"java": "Java", "spring": "Spring"},
@@ -211,6 +207,10 @@ def test_evidence() -> None:
         ]),
     }
     with mock.patch.object(agent, "get_backend", return_value=backend):
+        check("partial textual evidence is rejected",
+              agent._evidence_sentence("JavaScript and Spring", ["Java", "Spring"]) == "")
+        check("all requested technologies are excerpted",
+              "Java and Spring" in agent._evidence_sentence("Java and Spring", ["Java", "Spring"]))
         result = agent.get_posting_evidence(["Java", "Spring"], max_results=None)
         check("evidence counts exclude list-only matches",
               result["matched_postings"] == len(result["evidence"]) == 1

@@ -3,7 +3,7 @@
 > **Technology-combination analysis for Korean IT job postings**
 > Turning job-posting skill requirements into clear, evidence-based learning signals.
 
-[![Course](https://img.shields.io/badge/Course-Introduction%20to%20Big%20Data-1f6feb?style=for-the-badge)](#) [![Progress](https://img.shields.io/badge/Progress-Week%2013%20complete-1a7f37?style=for-the-badge)](#weekly-progress) [![Status](https://img.shields.io/badge/Status-Preparing%20final%20presentation-f59e0b?style=for-the-badge)](#)
+[![Course](https://img.shields.io/badge/Course-Introduction%20to%20Big%20Data-1f6feb?style=for-the-badge)](#) [![Progress](https://img.shields.io/badge/Progress-Week%2014%20analysis%20complete-1a7f37?style=for-the-badge)](#weekly-progress) [![Status](https://img.shields.io/badge/Status-Preparing%20final%20presentation-f59e0b?style=for-the-badge)](#)
 
 ## At a glance
 
@@ -12,7 +12,7 @@
 | **Project** | Analysis of technology combinations in Korean IT job postings |
 | **Core method** | Technology-name normalization, Apriori frequent-itemset mining, and association rules |
 | **Data source** | [young-cc/korean-it-recruit-dataset](https://huggingface.co/datasets/young-cc/korean-it-recruit-dataset) on Hugging Face |
-| **Current milestone** | Week 13 complete - normalization, Apriori rules, Solar agent, and supporting experiments |
+| **Current milestone** | Week 14 - analysis and implementation complete; the final presentation is in preparation |
 | **Analysis questions** | Four questions with decision criteria fixed before the runs - [`docs/analysis_questions.md`](docs/analysis_questions.md) |
 | **Reproduce everything** | `python run_all.py` (16 steps), or `python run_all.py --skip-exp9` for the short run |
 | **Repository report** | [Week 10 interim report](reports/week-10-interim-report.pdf) |
@@ -29,12 +29,12 @@ The analysis started from two questions - what changes after normalization, and 
 
 ## Team
 
-| Member | Student ID | Role |
-| --- | --- | --- |
-| 서동균 | 2021270664 | Team Lead |
-| 김경선 | 2022270656 | Team Member |
-| 정비호 | 2022270622 | Team Member |
-| 설경민 | 2022270643 | Team Member |
+| Member | Role |
+| --- | --- |
+| 서동균 | Team Lead |
+| 김경선 | Team Member |
+| 정비호 | Team Member |
+| 설경민 | Team Member |
 
 ## Weekly progress
 
@@ -324,9 +324,13 @@ The analysis questions, their decision criteria, current answers, rejected alter
 │   ├── demo_questions.json        # fixed demo questions for the agent
 │   └── results/                   # summary CSVs (committed); rules.json (regenerated)
 ├── docs/
-│   └── analysis_questions.md      # questions, criteria, answers, limitations
+│   ├── analysis_questions.md      # questions, criteria, answers, limitations
+│   ├── FINAL_STATUS.md            # verification record, including the clean-clone reproduction
+│   └── UNRESOLVED_HANDOFF.md      # what is not verified and why
 ├── reports/
 │   └── week-10-interim-report.pdf
+├── output/
+│   └── pdf/                       # team notes exported as PDF
 ├── src/
 │   ├── download_raw.py            # data download + SHA-256 check
 │   ├── preprocess.py              # Stage 1
