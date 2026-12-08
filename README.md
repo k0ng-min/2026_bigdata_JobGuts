@@ -288,11 +288,14 @@ Each run appends one JSON line to `data/results/agent_runs.jsonl` (committed as 
 
 ### Data version
 
-The download URL follows the dataset's main branch. Every reported number was produced from the file below; `download_raw.py` stops if the downloaded file differs.
+The download URL is pinned to one revision of the dataset repository, so it returns the same file even if the dataset is updated later. Every reported number was produced from the file below; `download_raw.py` stops if the downloaded file differs.
+
+If you already have the file (it is included in the submission archive), place it at `data/raw/master_merged_v5.json` before running. `download_raw.py` checks its size and SHA-256 and skips the download when they match.
 
 | Item | Value |
 | --- | --- |
 | File | `master_merged_v5.json` |
+| Dataset revision | `50c31de3b8cd6c292d3007b56c510bee4cf5e459` |
 | Size | 177,980,800 bytes |
 | SHA-256 | `dc7cc15b1ee80dbf5f959095ee78aad0e8dd39d5156cf694e60591aa1bd9a58f` |
 | License | CC BY 4.0 |

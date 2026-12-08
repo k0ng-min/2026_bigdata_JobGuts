@@ -1,8 +1,11 @@
 """Download the selected Hugging Face dataset file to data/raw/ and verify it.
 
-The download URL points at the repository's main branch, so the file could change if
-the dataset owner uploads a new version. The SHA-256 below is the hash of the version
-used in every result of this project; a different file stops the pipeline.
+The download URL is pinned to one revision (commit) of the dataset repository, so it
+keeps returning the same file even if the dataset owner uploads a new version later.
+The SHA-256 below is the hash of that file, which every result of this project used;
+a different file stops the pipeline. If data/raw/master_merged_v5.json already exists
+(for example copied from the submission archive) and its hash matches, nothing is
+downloaded.
 """
 import hashlib
 import os
@@ -13,7 +16,9 @@ from pathlib import Path
 
 import requests
 
-URL = "https://huggingface.co/datasets/young-cc/korean-it-recruit-dataset/resolve/main/master_merged_v5.json"
+REVISION = "50c31de3b8cd6c292d3007b56c510bee4cf5e459"  # dataset commit, last modified 2026-09-21
+URL = ("https://huggingface.co/datasets/young-cc/korean-it-recruit-dataset/resolve/"
+       f"{REVISION}/master_merged_v5.json")
 DEST = Path(__file__).resolve().parents[1] / "data" / "raw" / "master_merged_v5.json"
 EXPECTED_BYTES = 177_980_800
 EXPECTED_SHA256 = "dc7cc15b1ee80dbf5f959095ee78aad0e8dd39d5156cf694e60591aa1bd9a58f"
