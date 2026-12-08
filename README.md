@@ -15,7 +15,7 @@
 | **Current milestone** | Week 14 - analysis and implementation complete; the final presentation is in preparation |
 | **Analysis questions** | Four questions with decision criteria fixed before the runs - [`docs/analysis_questions.md`](docs/analysis_questions.md) |
 | **Reproduce everything** | `python run_all.py` (16 steps), or `python run_all.py --skip-exp9` for the short run |
-| **Repository report** | [Week 10 interim report](reports/week-10-interim-report.pdf) |
+| **Weekly reports** | [Week 10](reports/week-10-interim-report.pdf) · [Week 11](reports/week-11-report.pdf) · [Week 12](reports/week-12-report.pdf) · [Week 13](reports/week-13-report.pdf) - each report records the figures at that stage; later reports update earlier ones, and the current values are the files in `data/results/` |
 
 ## Project overview
 
@@ -328,7 +328,10 @@ The analysis questions, their decision criteria, current answers, rejected alter
 │   ├── FINAL_STATUS.md            # verification record, including the clean-clone reproduction
 │   └── UNRESOLVED_HANDOFF.md      # what is not verified and why
 ├── reports/
-│   └── week-10-interim-report.pdf
+│   ├── week-10-interim-report.pdf
+│   ├── week-11-report.pdf
+│   ├── week-12-report.pdf
+│   └── week-13-report.pdf
 ├── output/
 │   └── pdf/                       # team notes exported as PDF
 ├── src/
