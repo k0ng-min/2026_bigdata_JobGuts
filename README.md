@@ -3,7 +3,7 @@
 > **Technology-combination analysis for Korean IT job postings**
 > Turning job-posting skill requirements into clear, evidence-based learning signals.
 
-[![Course](https://img.shields.io/badge/Course-Introduction%20to%20Big%20Data-1f6feb?style=for-the-badge)](#) [![Progress](https://img.shields.io/badge/Progress-Week%2014%20analysis%20complete-1a7f37?style=for-the-badge)](#weekly-progress) [![Status](https://img.shields.io/badge/Status-Preparing%20final%20presentation-f59e0b?style=for-the-badge)](#)
+[![Course](https://img.shields.io/badge/Course-Introduction%20to%20Big%20Data-1f6feb?style=for-the-badge)](#) [![Progress](https://img.shields.io/badge/Progress-Week%2014%20complete-1a7f37?style=for-the-badge)](#weekly-progress) [![Status](https://img.shields.io/badge/Status-Final%20submission-1a7f37?style=for-the-badge)](#)
 
 ## At a glance
 
@@ -12,10 +12,10 @@
 | **Project** | Analysis of technology combinations in Korean IT job postings |
 | **Core method** | Technology-name normalization, Apriori frequent-itemset mining, and association rules |
 | **Data source** | [young-cc/korean-it-recruit-dataset](https://huggingface.co/datasets/young-cc/korean-it-recruit-dataset) on Hugging Face |
-| **Current milestone** | Week 14 - analysis and implementation complete; the final presentation is in preparation |
+| **Current milestone** | Final submission - analysis, application, Solar agent, weekly reports, presentation and demo video complete |
 | **Analysis questions** | Four questions with decision criteria fixed before the runs - [`docs/analysis_questions.md`](docs/analysis_questions.md) |
 | **Reproduce everything** | `python run_all.py` (16 steps), or `python run_all.py --skip-exp9` for the short run |
-| **Weekly reports** | [Week 10](reports/week-10-interim-report.pdf) · [Week 11](reports/week-11-report.pdf) · [Week 12](reports/week-12-report.pdf) · [Week 13](reports/week-13-report.pdf) - each report records the figures at that stage; later reports update earlier ones, and the current values are the files in `data/results/` |
+| **Weekly reports** | [Week 10](reports/week-10-interim-report.pdf) · [Week 11](reports/week-11-report.pdf) · [Week 12](reports/week-12-report.pdf) · [Week 13](reports/week-13-report.pdf) · [Week 14](reports/week-14-report.pdf) - each report records the figures at that stage; later reports update earlier ones, and the current values are the files in `data/results/`. The Week 14 report's Solar table counts the runs through Week 13 (28 runs, 692 numbers); with the Week 14 re-verification the total is 35 runs and 937 numbers, all matching |
 
 ## Project overview
 
@@ -153,7 +153,7 @@ smaller than the rule's support, which is computed from the technology lists.
 </details>
 
 <details>
-<summary><strong>Week 14 - Evidence criterion, missing-metadata comparison, and final checks</strong> 🚧</summary>
+<summary><strong>Week 14 - Evidence criterion, missing-metadata comparison, and final checks</strong> ✅</summary>
 
 <br>
 
@@ -169,9 +169,12 @@ the main analysis.
 | Comparison exp9 | Questions 2, 3 and 4 hold. Question 1 does not: 10 of the top-20 interest rules survive, which does not meet the criterion of fewer than 10. In the same run the dictionary grows from 785 to 3,991 canonical names and spelling-only duplicate groups from 23 to 347, so it cannot be separated whether normalization matters less or the dictionary is simply worse. | `data/results/exp9_keep_incomplete.csv` |
 | Decision | The main analysis keeps the posting set whose spelling quality can be held, and the missing-metadata result is presented as a comparison. The largest acknowledged limitation is unchanged and stated. | [`docs/analysis_questions.md`](docs/analysis_questions.md) |
 | Re-verification | The demo questions were run once more after the change. | All seven answers accepted, no mismatched statistic, slowest response 14.9 seconds |
+| Solar runs in total | Every real Solar run from Week 12 to Week 14 is kept in `data/results/agent_runs.jsonl`, including the first run that failed for lack of credit. | Seven demo questions run five times: 35 answers accepted, 937 numbers checked against the tool outputs, 0 mismatches |
+| Clean-clone check | The repository was cloned fresh and run as the README describes, without an API key. | All steps pass; 15 of the 16 generated files match the committed ones byte for byte, the remaining one differing only in a timing value ([`docs/FINAL_STATUS.md`](docs/FINAL_STATUS.md)) |
 
-**In progress:** final presentation materials, a table tracing every presentation figure back to the
-result file that produced it, and one more demo run immediately before the presentation.
+The dataset download is pinned to one revision of the dataset repository, so a later update of the
+dataset cannot change the input. The final presentation deck and a recorded demo of the application
+with the Solar agent were prepared from these results.
 </details>
 
 ## Analysis design
@@ -334,7 +337,8 @@ The analysis questions, their decision criteria, current answers, rejected alter
 │   ├── week-10-interim-report.pdf
 │   ├── week-11-report.pdf
 │   ├── week-12-report.pdf
-│   └── week-13-report.pdf
+│   ├── week-13-report.pdf
+│   └── week-14-report.pdf
 ├── output/
 │   └── pdf/                       # team notes exported as PDF
 ├── src/
@@ -360,4 +364,4 @@ Raw data, generated datasets, and analysis outputs are excluded from version con
 
 ---
 
-<sub>Original project proposal content has been retained and expanded in English. Last updated for the Week 14 milestone; the final presentation is in preparation.</sub>
+<sub>Original project proposal content has been retained and expanded in English. Last updated for the final submission.</sub>
